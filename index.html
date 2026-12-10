@@ -288,7 +288,47 @@
                     </div>
 
                     <div class="space-y-1">
-                        <label for="uiTheme" class="block text-xs font-medium text-emerald-300 uppercase tracking-wider">Tema Visual UI (Opsional)</label>
+                        
+                    <!-- NEW: Platform Selection -->
+                    <div class="space-y-1">
+                        <label for="targetPlatform" class="block text-xs font-medium text-emerald-300 uppercase tracking-wider">Target Platform</label>
+                        <select id="targetPlatform" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition appearance-none pr-8">
+                            <option value="auto" selected>Auto-detect (Rekomendasi)</option>
+                            <option value="web-app">Web App</option>
+                            <option value="mobile-app">Mobile App</option>
+                            <option value="desktop-app">Desktop App</option>
+                            <option value="backend-api">Backend / API</option>
+                            <option value="game">Game</option>
+                            <option value="iot-embedded">IoT / Embedded</option>
+                            <option value="operating-system">Operating System</option>
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-emerald-400">
+                            <i class="fa-solid fa-chevron-down w-4 h-4"></i>
+                        </div>
+                    </div>
+
+                    <!-- NEW: Tech Stack Selection -->
+                    <div class="space-y-1">
+                        <label for="techStack" class="block text-xs font-medium text-emerald-300 uppercase tracking-wider">Tech Stack / Bahasa</label>
+                        <select id="techStack" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition appearance-none pr-8">
+                            <option value="auto" selected>Auto-detect (Rekomendasi)</option>
+                            <option value="rust">Rust</option>
+                            <option value="kotlin-compose">Kotlin / Compose</option>
+                            <option value="typescript-node">TypeScript / Node</option>
+                            <option value="python">Python</option>
+                            <option value="go">Go</option>
+                            <option value="ccpp">C / C++</option>
+                            <option value="net">C# / .NET</option>
+                            <option value="swift">Swift</option>
+                            <option value="flutter-dart">Flutter / Dart</option>
+                            <option value="custom">Custom...</option>
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-emerald-400">
+                            <i class="fa-solid fa-chevron-down w-4 h-4"></i>
+                        </div>
+                        <input type="text" id="techStackCustom" class="hidden w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition mt-1 placeholder-slate-500" placeholder="Deskripsikan stack teknologi (mis. Rust, Tokio, WASM)...">
+                    </div>
+<label for="uiTheme" class="block text-xs font-medium text-emerald-300 uppercase tracking-wider">Tema Visual UI (Opsional)</label>
                         <div class="relative">
                             <select id="uiTheme" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition appearance-none pr-8">
                                 <option value="auto" selected>Deteksi Otomatis dari Prompt (Rekomendasi AI)</option>
@@ -444,7 +484,7 @@
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
-    <script src="./app.js?v=56"></script>
+    <script src="./app.js?v=57"></script>
 </body>
 
 </html>

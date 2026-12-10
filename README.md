@@ -129,7 +129,7 @@ Pick `Dark (Emerald)` or `Light` from the top dropdown. `uiTheme` and the dark/l
 
 Located in `.bcode/`:
 
-- `test_live_v56.cjs` — checks HTML/JS/CSS/prompt structure against the live file layout (60/60).
+- `test_live_v57.cjs` — checks HTML/JS/CSS/prompt structure against the live file layout (60/60).
 - `test_sanitize_prd.cjs` — sanitizePRD error-stub stripping units (8/8).
 - `test_truncated_prd.cjs` — truncated-PRD detection + exponential retry (8/8).
 - `test_extract_full_prd_sections.cjs` — end-to-end download/AP context test (17/17).
@@ -137,4 +137,4 @@ Located in `.bcode/`:
 - `test_subgraph_clean.cjs` — Mermaid subgraph normalization.
 - `test_extract_real_source.cjs` — AGENTS.md extraction fidelity.
 
-To run: `node .bcode/test_live_v56.cjs`.
+To run: `node .bcode/test_live_v57.cjs`.

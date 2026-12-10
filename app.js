@@ -7,6 +7,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const aiProvider = el('aiProvider');
     const uiTheme = el('uiTheme');
     const uiThemeCustom = el('uiThemeCustom');
+    const targetPlatformEl = el('targetPlatform');
+    const techStackEl = el('techStack');
+    const techStackCustomEl = el('techStackCustom');
     const toggleCompress = el('toggle-compress');
     const toggleConcise = el('toggle-concise');
     const toggleMinimalist = el('toggle-minimalist');
@@ -50,10 +53,15 @@ document.addEventListener('DOMContentLoaded', () => {
     // State
     let generatedMarkdown = '';
     let deferredPrompt = null;
+    let targetPlatform = 'auto';
+    let techStack = 'auto';
+    let isTechStackCustom = false;
     let replikaMode = false;
     let replikaUrl = '';
     let replikaTemplate = 'clone';
     const HISTORY_KEY = 'learndev_prd_history';
+    const PLATFORM_STORAGE = 'learndev_target_platform';
+    const STACK_STORAGE = 'learndev_tech_stack';
     const API_KEY_STORAGE = 'learndev_gemini_api_key';
     const NINEROUTER_URL_STORAGE = 'learndev_9router_url';
     const NINEROUTER_KEY_STORAGE = 'learndev_9router_key';
@@ -172,6 +180,63 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+
+    // Target Platform & Tech Stack Selection
+    if (targetPlatformEl) {
+        targetPlatformEl.addEventListener('change', () => {
+            targetPlatform = targetPlatformEl.value;
+            savePlatformSettings();
+        });
+    }
+
+    if (techStackEl) {
+        techStackEl.addEventListener('change', () => {
+            techStack = techStackEl.value;
+            isTechStackCustom = false;
+            updateTechStackInputVisibility();
+            savePlatformSettings();
+        });
+    }
+
+    if (techStackCustomEl) {
+        techStackCustomEl.addEventListener('input', () => {
+            if (techStackEl.value === 'custom') {
+                techStack = 'custom:' + techStackCustomEl.value.trim();
+            }
+            savePlatformSettings();
+        });
+    }
+
+    function updateTechStackInputVisibility() {
+        if (techStackCustomEl) {
+            techStackCustomEl.classList.toggle('hidden', techStack !== 'custom');
+        }
+    }
+
+    // Load platform settings on init
+    function loadPlatformSettings() {
+        try {
+            const s = localStorage.getItem(PLATFORM_STORAGE) || 'auto';
+            const k = localStorage.getItem(STACK_STORAGE) || 'auto';
+            targetPlatform = s;
+            techStack = k;
+            if (targetPlatformEl) targetPlatformEl.value = s;
+            if (techStackEl) techStackEl.value = k;
+            isTechStackCustom = false;
+            updateTechStackInputVisibility();
+        } catch (e) {
+            console.error('Failed to load platform settings:', e);
+        }
+    }
+
+    function savePlatformSettings() {
+        try {
+            localStorage.setItem(PLATFORM_STORAGE, targetPlatform);
+            localStorage.setItem(STACK_STORAGE, techStack);
+        } catch (e) {
+            console.error('Failed to save platform settings:', e);
+        }
+    }
     // Template chip selection
     if (replikaTemplates) {
         replikaTemplates.querySelectorAll('button').forEach((btn) => {
@@ -372,6 +437,21 @@ document.addEventListener('DOMContentLoaded', () => {
         const isConcise = toggleConcise && toggleConcise.checked;
         const isMinimalist = toggleMinimalist && toggleMinimalist.checked;
 
+
+        const platformRules = `
+Target Platform: ${targetPlatform}
+Tech Stack: ${techStack}
+
+Platform-Specific Rules:
+- Web App: responsive design (mobile/tablet/desktop), accessibility, PWA constraints, CSS units: rem/px.
+- Mobile App: mobile navigation, offline/storage, permissions; Android/Kotlin/Compose: sp/dp, NavigationBar, StateFlow, remember, derivedStateOf.
+- Desktop App: window/layout, keyboard shortcuts, file system, native integration, packaging/install/auto-update.
+- Backend/API: service boundaries, API contracts, auth, observability, scaling, deployment. Section 3 adapted to interface/contract spec.
+- Game: game loop, engine/runtime, scene/entity, input, asset pipeline, save/state, FPS/frame budget, optional networking.
+- IoT/Embedded: target hardware/MCU, RAM/flash/power/latency constraints, peripheral/protocol spec (UART/I2C/SPI/MQTT/BLE), OTA/update, watchdog, embedded testing/simulation.
+- Operating System: boot flow, kernel architecture (monolithic/micro), process/scheduler, memory management, syscall/driver model, filesystem, privilege/security boundary, toolchain/build/emulation.
+- Rust (if selected): Cargo workspace/crate layout, module boundaries, ownership/unsafe minimization, error handling (Result), async (Tokio) where appropriate; for IoT/OS: use no_std/alloc, embedded-hal/RTOS options, target cross-compile, panic strategy, clippy/fmt/unit tests.
+`;
         return `You are a world-class Principal Staff Software Architect & Lead Product Designer.
 Your task is to generate a comprehensive, high-level, structured, modular technical PRD (Project Requirements Document) ready for developer implementation.
 
@@ -1286,7 +1366,9 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
                 date: new Date().toLocaleString('id-ID'),
                 replikaMode: replikaMode,
                 replikaUrl: replikaUrl,
-                replikaTemplate: replikaTemplate
+                replikaTemplate: replikaTemplate,
+                targetPlatform: targetPlatform,
+                techStack: techStack
             });
             localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, 20)));
         } catch (e) {
@@ -1854,6 +1936,14 @@ ${clone.innerHTML}
                         const cur = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
                         const selected = cur[parseInt(idx)];
                         if (selected) {
+
+                            // Restore platform and tech stack
+                            if (targetPlatformEl) targetPlatformEl.value = selected.targetPlatform || 'auto';
+                            if (techStackEl) techStackEl.value = selected.techStack || 'auto';
+                            isTechStackCustom = false;
+                            function syncTechStackCustomUI() { if (techStackCustomEl) techStackCustomEl.classList.toggle('hidden', techStack !== 'custom'); }
+                            syncTechStackCustomUI ? syncTechStackCustomUI() : updateTechStackInputVisibility();
+                            
                             renderMarkdownPRD(selected.markdown);
                             if (previewEmpty) previewEmpty.classList.add('hidden');
                             if (generationProgress) {
@@ -1874,5 +1964,6 @@ ${clone.innerHTML}
         };
     }
 
+    loadPlatformSettings();
     console.log('LearnDev PRD Generator Initialized Successfully');
 });
