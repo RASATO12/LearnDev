@@ -1,6 +1,9 @@
 document.addEventListener('DOMContentLoaded', () => {
     // Utility Selector
     const el = (id) => document.getElementById(id);
+    // Helper: normalize mojibake mojibake (dash)
+    const normalizeMojibake = (str) => str.replace(/[�\u00A3\u061F]+/g, " ").replace(/[^\x00-\x7F]+/g, "");
+
 
     // DOM Elements
     const promptInput = el('promptInput');
@@ -576,6 +579,12 @@ erDiagram
 
 ## 8. AGENTS.md File Guide / Cursor Rules
 Include an execution guide block for AI coding agents (Cursor, Windsurf, OpenCode) for this project.
+**Project Context:**
+- **Platform-Target:** ${targetPlatform}
+- **Tech Stack:** ${techStack}
+
+
+
 
 ### Design System Summary (MUST FOLLOW)
 - **Color Palette:** (Background, Surface, Primary Accent, Secondary Accent, Success, Warning, Error, Text Primary, Text Secondary, Border) — with exact hex codes.
@@ -1608,10 +1617,10 @@ ${clone.innerHTML}
                 }
                 if (capturing) out.push(line);
             }
-            let agentSection = out.join('\n')
+let agentSection = normalizeMojibake(out.join("\n")
                 .replace(/```[^\n]*\n?/g, '')
                 .replace(/\n{3,}/g, '\n\n')
-                .trim();
+                .trim());
 
             // Hapus baris instruksi template (bukan konten nyata) jika disalin AI:
             const installLine = 'Include an execution guide block for AI coding agents (Cursor, Windsurf, OpenCode) for this project.';
