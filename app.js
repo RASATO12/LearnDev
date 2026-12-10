@@ -59,7 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const NINEROUTER_KEY_STORAGE = 'learndev_9router_key';
     const REPLIKA_STORAGE = 'learndev_replika_settings';
 
-    // Gemini 2.5 Flash/Pro support up to 65536 output tokens — the cap of the old value
+    // Gemini 3.8/2.5 Flash/Pro support up to 65536 output tokens — the cap of the old value
     // (8192) stopped the full PRD (Design + ERD + 8 sections) mid-response.
     const GEMINI_MAX_OUTPUT_TOKENS = 65536;
 
@@ -534,7 +534,7 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
 
     // AI API Call Handler
     const callAIEndpoint = async (userPrompt) => {
-        const provider = aiProvider ? aiProvider.value : 'gemini-2.5-flash';
+        const provider = aiProvider ? aiProvider.value : 'gemini-3.8-flash';
         const customUrl = localStorage.getItem(NINEROUTER_URL_STORAGE);
         const customKey = localStorage.getItem(NINEROUTER_KEY_STORAGE);
         const geminiKey = localStorage.getItem(API_KEY_STORAGE);
@@ -629,7 +629,7 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
             throw new Error('API Key belum diatur. Klik tombol API Key di navbar atas untuk memasukkan Gemini API Key.');
         }
 
-        const modelName = provider.includes('pro') ? 'gemini-2.5-pro' : 'gemini-2.5-flash';
+        const modelName = provider.includes('3.8') ? 'gemini-3.8-flash' : (provider.includes('pro') ? 'gemini-2.5-pro' : 'gemini-2.5-flash');
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiKey}`;
 
         const payload = {
