@@ -1676,12 +1676,21 @@ let agentSection = normalizeMojibake(out.join("\n")
                 agentSection = agentSection.replace(installLine + '\n', '').trim();
             }
 
+            // Common normalization for any section used
+            const cleanMarkdown = (md) =>
+                normalizeMojibake(md)
+                    .replace(/```[^\n]*\n?/g, '')
+                    .replace(/\n{3,}/g, '\n\n')
+                    .trim();
+
             if (!agentSection) {
                 const title = getPrdTitle();
-                agentSection = `# AGENTS.md - Architecture & Coding Agent Guide\n\n> Auto-extracted from: ${title}\n> Targets: Claude Code, Cursor, OpenCode, Windsurf, Copilot\n\n${generatedMarkdown}`;
+                const cleaned = cleanMarkdown(generatedMarkdown);
+                agentSection = `# AGENTS.md - Architecture & Coding Agent Guide\n\n> Auto-extracted from: ${title}\n> Targets: Claude Code, Cursor, OpenCode, Windsurf, Copilot\n\n${cleaned}`;
             } else if (!/^#\s/.test(agentSection)) {
                 const title = getPrdTitle();
-                agentSection = `# AGENTS.md - Architecture & Coding Agent Guide\n\n> Auto-extracted from: ${title}\n\n${agentSection}`;
+                const cleaned = cleanMarkdown(agentSection);
+                agentSection = `# AGENTS.md - Architecture & Coding Agent Guide\n\n> Auto-extracted from: ${title}\n\n${cleaned}`;
             }
 
             // Append platform-specific execution notes if missing (preserve AI-generated content)
