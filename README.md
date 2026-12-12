@@ -118,7 +118,7 @@ Pick `Dark (Emerald)` or `Light` from the top dropdown. `uiTheme` and the dark/l
 
 ## 8. Development / Cache Busting
 
-- `app.js` has a **cache buster** in `index.html`: `<script src="./app.js?v=60"></script>`. Every change to `app.js` must bump this number (v47 → v48 → v49 ...).
+- `app.js` has a **cache buster** in `index.html`: `<script src="./app.js?v=61"></script>`. Every change to `app.js` must bump this number (v47 → v48 → v49 ...).
 - A model response that stops before the last sections (Section 7/8) or ends on an unfinished table row is detected as **truncated** — the call is retried twice with exponential backoff before failing.
 - **Platform-aware units:** Android/Kotlin/Compose uses `sp`/`dp`; web uses `rem`/`px` — forced on both the PRD design section (Section 3) and the AGENTS.md guide (Section 8).
 - `style.css` is a hand-compiled Tailwind v3.4.19 subset — new utilities must be appended manually.

@@ -430,106 +430,55 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Prompt Synthesis Builder
     // Generate platform-aware Section 8 instructions for the AI model
-    function getSection8Instructions() {
-        const platform = targetPlatform || "auto";
-        const stack = techStack || "auto";
-        
-        const base = 
-`## 8. AGENTS.md File Guide / Cursor Rules
-Include an execution guide block for AI coding agents (Cursor, Windsurf, OpenCode) for this project.
-**Project Context:**
-- **Platform-Target:** ${targetPlatform}
-- **Tech Stack:** ${techStack}
+        function getSection8Instructions() {
+        const lowerStack = (techStack || "auto").toLowerCase();
+        const lowerPlatform = (targetPlatform || "auto").toLowerCase();
 
-### Design System Summary
-- **Color Palette:** (Background, Surface, Primary Accent, Secondary Accent, Success, Warning, Error, Text Primary, Text Secondary, Border) — with exact hex codes.
-- **Typography Scale:** (xs, sm, base, lg, xl, 2xl, 3xl) with font families, **platform-native sizes (sp for Android/Kotlin/Compose, rem/px for web)**, weights, line-heights, and usage of each.
-- **Interface Layout:** spacing scale, grid/column structure, responsive breakpoints (mobile, tablet, desktop), core UI components (buttons, inputs, cards, navigation, modals), and the overall page shell for the main screens.
+        let note = "";
 
-### Code Quality Rules — Anti-Slop
-- **No Redundant Comments:** Never add comments like '// This function handles X' or '// Initialize MainActivity'. Code must be self-explanatory.
-- **Minimal Boilerplate:** Share one implementation for repeated patterns; never duplicate similar handlers or models.
-- **No Tutorial Prose:** Do not write introductory or explanatory paragraphs in code files (no "We need to...", "Also...").
-- **Plain & Direct:** Write production-ready code only. Skip metaphor, skip "Think of this as...".
-- **No Dead Code:** Every function, class, and constant must be used in the generated application.
-
-### Database Schema Summary
-- Take the English ERD / relational schema from the PRD and restate it as an execution table list.
-- For every entity: name, key columns, types (PK/FK/UNIQUE flags), and the relationship to other entities.
-- **Scheduling Columns:** for task/calendar/planning apps, include scheduled_date, scheduled_slot_start, and scheduled_slot_end.
-- **Time-boxing Columns:** for planning/productivity apps, include work_start_minutes and work_end_minutes.
-- Keep it compact so any coding agent can recreate the database model from any PRD.
-
-### API Endpoints Summary
-- Take the English RESTful endpoints from the PRD and restate the key ones.
-- For every endpoint: Method, Path, Request Body, Response Status, Auth Header.
-- Keep it compact so any coding agent can build the network layer from any PRD.
-
-### Execution Notes for Agents
-- **Testing:** Ensure all generated code compiles and passes tests.
-- **Documentation:** Add inline comments only for non-obvious logic; avoid explaining the obvious.
-- **Security:** Validate input, sanitize output, use secure defaults.
-- **Performance:** Profile/critique performance bottlenecks, especially for memory/CPU-intensive operations.
-
-`;
-
-        let platformSpecific = "";
-
-        if (stack.includes("Android") || stack.includes("Kotlin") || stack.includes("Compose")) {
-            platformSpecific = `
-**Implement Platform-Aware Design & Architecture (Android/Kotlin/Compose):**
-- **Typography:** Use \`sp\` for font sizes.
-- **Layout:** Use \`dp\` for dimensions, margins, padding, elevations.
-- **Component Naming:** Material 3 Bottom Navigation = \\\`NavigationBar\\\`; Bottom Navigation Items = \\\`NavigationBarItem\\\`.
-- **State Management:** Use \`StateFlow\` for state exposure; one-off events via \`SharedFlow\`.
-- **Compositions:** Wrap computations in \`remember(key) { derivedStateOf { ... } }\` to avoid recomposition loops.
-`;
-        } else if (stack.includes("JavaScript") || stack.includes("TypeScript") || stack.includes("React") || stack.includes("Node")) {
-            platformSpecific = `
-**Implement Platform-Aware Design & Architecture (JavaScript/Node):**
-- **Typography:** Use \`rem\` or \`px\` for font sizes.
-- **Layout:** Responsive design for mobile/tablet/desktop; use flex/grid and media queries.
-- **Architecture:** Component-based; props/state patterns; accessibility (a11y) must be considered.
-- **Responsive Breakpoints:** mobile (<768px), tablet (768-1200px), desktop (>1200px).
-`;
-        } else if (stack.includes("Rust")) {
-            platformSpecific = `
-**Implement Platform-Aware Design & Architecture (Rust):**
-- **Cargo:** Workspace/crate layout; module boundaries via crate separation.
-- **Ownership:** Minimize \`unsafe\` blocks; use \`Result\` for error handling.
-- **Async:** Use \`Tokio\` or \`async-std\` where appropriate.
-- **Testing:** Unit tests, integration tests, and clippy/fmt formatting.
-- **Embedded/OS (if applicable):** Use \`no_std\` for embedded; use \`embedded-hal\`; consider RTOS; target cross-compilation; define panic strategy.
-`;
-        } else if (platform.includes("Desktop")) {
-            platformSpecific = `
-**Implement Platform-Aware Design & Architecture (Desktop):**
-- **Window/Layout:** Respect cross-platform windowing; keyboard shortcuts; native integration.
-- **Packaging:** Consider installers and auto-update mechanisms.
-- **File System:** Use platform-agnostic access patterns.
-`;
-        } else if (platform.includes("Backend") || stack.includes("API")) {
-            platformSpecific = `
-**Implement Platform-Aware Design & Architecture (Backend/API):**
-- **Service Boundaries:** Define clear API contracts (OpenAPI/Swagger).
-- **Auth:** Bearer tokens (JWT) or other auth schemes.
-- **Observability:** Logging, tracing, health checks.
-- **Scaling:** Horizontal/vertical scaling considerations.
-- **Deployment:** Containerization (Docker), orchestration (Kubernetes) where appropriate.
-`;
+        if (lowerStack.includes("android") || lowerStack.includes("kotlin") || lowerStack.includes("compose")) {
+            note = "\n" +
+                "- **Typography:** Use sp for font sizes.\n" +
+                "- **Layout:** Use dp for dimensions, margins, padding, elevations.\n" +
+                "- **Component Naming:** Material 3 Bottom Navigation = NavigationBar; Bottom Navigation Items = NavigationBarItem.\n" +
+                "- **State Management:** Use StateFlow for state exposure; one-off events via SharedFlow.\n" +
+                "- **Compositions:** Wrap computations in remember(key) { derivedStateOf { ... } } to avoid recomposition loops.\n";
+        } else if (lowerStack.includes("javascript") || lowerStack.includes("typescript") || lowerStack.includes("react") || lowerStack.includes("node")) {
+            note = "\n" +
+                "- **Typography:** Use rem or px for font sizes.\n" +
+                "- **Layout:** Responsive design for mobile/tablet/desktop; use flex/grid and media queries.\n" +
+                "- **Architecture:** Component-based; props/state patterns; accessibility (a11y) must be considered.\n" +
+                "- **Responsive Breakpoints:** mobile (<768px), tablet (768-1200px), desktop (>1200px).\n";
+        } else if (lowerStack.includes("rust")) {
+            note = "\n" +
+                "- **Cargo:** Workspace/crate layout; module boundaries via crate separation.\n" +
+                "- **Ownership:** Minimize unsafe blocks; use Result for error handling.\n" +
+                "- **Async:** Use Tokio or async-std where appropriate.\n" +
+                "- **Testing:** Unit tests, integration tests, and clippy/fmt formatting.\n" +
+                "- **Embedded/OS (if applicable):** Use no_std for embedded; use embedded-hal; consider RTOS; target cross-compilation; define panic strategy.\n";
+        } else if (lowerPlatform.includes("desktop")) {
+            note = "\n" +
+                "- **Window/Layout:** Respect cross-platform windowing; keyboard shortcuts; native integration.\n" +
+                "- **Packaging:** Consider installers and auto-update mechanisms.\n" +
+                "- **File System:** Use platform-agnostic access patterns.\n";
+        } else if (lowerPlatform.includes("backend") || lowerStack.includes("api")) {
+            note = "\n" +
+                "- **Service Boundaries:** Define clear API contracts (OpenAPI/Swagger).\n" +
+                "- **Auth:** Bearer tokens (JWT) or other auth schemes.\n" +
+                "- **Observability:** Logging, tracing, health checks.\n" +
+                "- **Scaling:** Horizontal/vertical scaling considerations.\n" +
+                "- **Deployment:** Containerization (Docker), orchestration (Kubernetes) where appropriate.\n";
         } else {
-            platformSpecific = `
-**Implement Platform-Aware Design & Architecture:**
-- Use platform-native size units (sp for Android, rem/px for web, etc.).
-- Follow target platform conventions; ensure responsive design for web.
-- Choose appropriate patterns (MVVM, clean architecture, microservices, etc.) based on stack.
-`;
+            note = "\n" +
+                "- Use platform-native size units (sp for Android, rem/px for web, etc.).\n" +
+                "- Follow target platform conventions; ensure responsive design for web.\n" +
+                "- Choose appropriate patterns (MVVM, clean architecture, microservices, etc.) based on stack.\n";
         }
 
-        return base + platformSpecific;
+        return normalizeMojibake(note.trim());
     }
 
-    const buildSystemPrompt = () => {
+const buildSystemPrompt = () => {
         let selectedTheme = uiTheme ? uiTheme.value : 'auto';
         if (selectedTheme === 'custom' && uiThemeCustom && uiThemeCustom.value.trim()) {
             selectedTheme = uiThemeCustom.value.trim();
