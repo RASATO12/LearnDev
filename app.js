@@ -2,7 +2,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Utility Selector
     const el = (id) => document.getElementById(id);
     // Helper: normalize mojibake (dash)
-    const normalizeMojibake = (str) => str.replace(/[—–]/g, ' ').replace(/[^[\x00-\x7F]]/g, '');
+    const normalizeMojibake = (str) => str.replace(/[—–]/g, '-').replace(/[^\x00-\x7F]/g, '');
 
     // DOM Elements
     const promptInput = el('promptInput');
@@ -1735,14 +1735,10 @@ let agentSection = normalizeMojibake(out.join("\n")
                 agentSection = `# AGENTS.md - Architecture & Coding Agent Guide\n\n> Auto-extracted from: ${title}\n\n${agentSection}`;
             }
 
-            // Replace Section 8 with platform-specific content
-            if (agentSection && agentSection.includes('## 8. AGENTS.md')) {
-                const sec8Start = agentSection.indexOf('## 8. AGENTS.md');
-                if (sec8Start !== -1) {
-                    const beforeSec8 = agentSection.slice(0, sec8Start);
-                    const newSec8 = getSection8Instructions();
-                    agentSection = beforeSec8 + newSec8;
-                }
+            // Append platform-specific execution notes if missing (preserve AI-generated content)
+            if (agentSection && !agentSection.includes('Execution Notes for Agents')) {
+                const notes = `\n\n### Execution Notes for Agents\n${getSection8Instructions()}\n`;
+                agentSection = agentSection + notes;
             }
 
             const blob = new Blob([agentSection], { type: 'text/markdown;charset=utf-8' });
