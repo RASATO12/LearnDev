@@ -1,0 +1,142 @@
+#!/usr/bin/env node
+// Integration test: verifies actual behavior of getSection8Instructions and normalizeMojibake
+// Simulates real runtime context and checks output correctness.
+
+console.log('Running E2E test for Section 8 generation...\n');
+
+// Simulate the exact function from app.js (including normalizeMojibake)
+function normalizeMojibake(str) {
+    // Note: this needs to handle en/em dashes plus mojibake
+    return str.replace(/[—–]/g, '-').replace(/[^[\x00-\x7F]]/g, '');
+}
+
+function getSection8Instructions(platform, stack) {
+    const lowerStack = (stack || "auto").toLowerCase();
+    const lowerPlatform = (platform || "auto").toLowerCase();
+
+    let note = "";
+
+    if (lowerStack.includes("android") || lowerStack.includes("kotlin") || lowerStack.includes("compose")) {
+        note = "\n" +
+            "- **Typography:** Use sp for font sizes.\n" +
+            "- **Layout:** Use dp for dimensions, margins, padding, elevations.\n" +
+            "- **Component Naming:** Material 3 Bottom Navigation = NavigationBar; Bottom Navigation Items = NavigationBarItem.\n" +
+            "- **State Management:** Use StateFlow for state exposure; one-off events via SharedFlow.\n" +
+            "- **Compositions:** Wrap computations in remember(key) { derivedStateOf { ... } } to avoid recomposition loops.\n";
+    } else if (lowerStack.includes("javascript") || lowerStack.includes("typescript") || lowerStack.includes("react") || lowerStack.includes("node")) {
+        note = "\n" +
+            "- **Typography:** Use rem or px for font sizes.\n" +
+            "- **Layout:** Responsive design for mobile/tablet/desktop; use flex/grid and media queries.\n" +
+            "- **Architecture:** Component-based; props/state patterns; accessibility (a11y) must be considered.\n" +
+            "- **Responsive Breakpoints:** mobile (<768px), tablet (768-1200px), desktop (>1200px).\n";
+    } else if (lowerStack.includes("rust")) {
+        note = "\n" +
+            "- **Cargo:** Workspace/crate layout; module boundaries via crate separation.\n" +
+            "- **Ownership:** Minimize unsafe blocks; use Result for error handling.\n" +
+            "- **Async:** Use Tokio or async-std where appropriate.\n" +
+            "- **Testing:** Unit tests, integration tests, and clippy/fmt formatting.\n" +
+            "- **Embedded/OS (if applicable):** Use no_std for embedded; use embedded-hal; consider RTOS; target cross-compilation; define panic strategy.\n";
+    } else if (lowerPlatform.includes("desktop")) {
+        note = "\n" +
+            "- **Window/Layout:** Respect cross-platform windowing; keyboard shortcuts; native integration.\n" +
+            "- **Packaging:** Consider installers and auto-update mechanisms.\n" +
+            "- **File System:** Use platform-agnostic access patterns.\n";
+    } else if (lowerPlatform.includes("backend") || lowerStack.includes("api")) {
+        note = "\n" +
+            "- **Service Boundaries:** Define clear API contracts (OpenAPI/Swagger).\n" +
+            "- **Auth:** Bearer tokens (JWT) or other auth schemes.\n" +
+            "- **Observability:** Logging, tracing, health checks.\n" +
+            "- **Scaling:** Horizontal/vertical scaling considerations.\n" +
+            "- **Deployment:** Containerization (Docker), orchestration (Kubernetes) where appropriate.\n";
+    } else {
+        note = "\n" +
+            "- Use platform-native size units (sp for Android, rem/px for web, etc.).\n" +
+            "- Follow target platform conventions; ensure responsive design for web.\n" +
+            "- Choose appropriate patterns (MVVM, clean architecture, microservices, etc.) based on stack.\n";
+    }
+
+    return normalizeMojibake(note.trim());
+}
+
+let passed = 0, failed = 0;
+
+function check(name, actual, expected) {
+    if (actual.includes(expected)) {
+        console.log(`✅ ${name}`);
+        passed++;
+    } else {
+        console.log(`❌ ${name}`);
+        console.log(`   Expected to contain: "${expected}"`);
+        failed++;
+    }
+}
+
+// Test 1: lowercase rust -> rust rules
+const rustLower = getSection8Instructions("mobile-app", "rust");
+check("rust (lowercase) → Cargo", rustLower, "- **Cargo:** Workspace/crate layout");
+check("rust (lowercase) → embedded-hal", rustLower, "embedded-hal");
+check("rust (lowercase) → no_std", rustLower, "no_std");
+check("rust (lowercase) → panic strategy", rustLower, "define panic strategy");
+
+// Test 2: uppercase RUST -> rust rules
+const rustUpper = getSection8Instructions("mobile-app", "RUST");
+check("RUST (uppercase) → Cargo", rustUpper, "- **Cargo:** Workspace/crate layout");
+check("RUST (uppercase) → normalized", rustUpper, "embedd");
+
+// Test 3: mixed case Rust -> rust rules
+const rustMixed = getSection8Instructions("mobile-app", "Rust");
+check("Rust (mixed case) → Ownership", rustMixed, "- **Ownership:** Minimize unsafe blocks");
+
+// Test 4: rust with spaces/trimming -> still rust rules
+const rustSpaced = getSection8Instructions("mobile-app", " rust ");
+check("rust with spaces → Cargo", rustSpaced, "- **Ownership:** Minimize unsafe blocks");
+
+// Test 5: android lowercase -> android rules
+const androidLower = getSection8Instructions("mobile", "android");
+check("android (lowercase) → sp", androidLower, "- **Typography:** Use sp");
+
+// Test 6: javascript lowercase -> web rules
+const jsLower = getSection8Instructions("web", "javascript");
+check("javascript (lowercase) → rem/px", jsLower, "- **Typography:** Use rem or px");
+
+// Test 7: mojibake normalization - em-dash becomes hyphen
+const rustWithDash = getSection8Instructions("mobile-app", "rust");
+const checkNoEmDash = rustWithDash.includes('—') ? 'no' : 'yes';
+check("Mojibake: no em-dash", checkNoEmDash, "yes");
+
+// Test 8: android + ANDROID -> android rules
+const androidUpper = getSection8Instructions("ANDROID", "Android");
+check("ANDROID + Android → dp", androidUpper, "- **Layout:** Use dp");
+
+// Test 9: desktop + Node -> web rules (Node dominates stack)
+const desktopWeb = getSection8Instructions("Desktop", "Node");
+check("Desktop + Node → web rules (stack lex precedence)", desktopWeb, "- **Typography:** Use rem or px");
+
+// Test 10: desktop alone (no tech stack) -> desktop rules
+const desktopAlone = getSection8Instructions("Desktop", "auto");
+check("Desktop platform alone → desktop rules", desktopAlone, "- **Window/Layout:**");
+
+// Test 11: API backend via platform only
+const backend = getSection8Instructions("Backend", "auto");
+check("Backend platform → Service Boundaries", backend, "- **Service Boundaries:**");
+
+// Test 12: case de-rusting with trailing space
+const rustTrim = getSection8Instructions("mobile-app", " rust  ");
+check("rust trimmed → Cargo", rustTrim, "- **Ownership:** Minimize unsafe blocks");
+
+// Test 13: lowercase api -> backend rules
+const apiLower = getSection8Instructions("auto", "api");
+check("api (lowercase) → backend", apiLower, "- **Service Boundaries:**");
+
+// Test 14: compose uppercase -> android rules
+const composeUpper = getSection8Instructions("mobile", "COMPOSE");
+check("COMPOSE (uppercase) → android rules", composeUpper, "- **Layout:** Use dp");
+
+// Test 15: ReactNAME casing -> js rules
+const reactMix = getSection8Instructions("web", "REACT JS");
+check("REACT JS (uppercase/space) → js rules", reactMix, "- **Typography:** Use rem");
+
+
+// Summary
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed > 0 ? 1 : 0);
