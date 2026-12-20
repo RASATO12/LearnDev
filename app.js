@@ -535,6 +535,7 @@ STRUCTURE & INTEGRITY RULES (ABSOLUTE):
 3. Mermaid diagrams MUST use valid and simple syntax (flowchart TD or erDiagram). Use double quotes for text containing parentheses or special characters (e.g., ["Frontend (Client)"], STORES ||--o{ USERS : "has").
 4. OUTPUT LANGUAGE MUST BE ENGLISH. Translate the user's idea from any language (Indonesian, etc.) into English automatically. The entire PRD content — explanations, section headings, feature names, Mermaid diagram labels, database schema, API endpoints — must be in English. NEVER use the user's native language in the output document.
 5. MANDATORY SECTIONS — NEVER skip, collapse, or shorten these: "## 3. Product Design Specification" (color palette, typography scale, interface layout) and "## 5. Database Schema (ERD)". If the user idea seems simple, still produce both in full.
+7. COMPLETE DOCUMENT: generate ALL sections 1-8 in order, starting at "## 1." and ending at "## 8.". The output is a full PRD — NEVER emit Section 8 alone or skip Sections 1-7, even when the idea sounds like an "engineering guide", "rules", or "spec" document. Section 5 MUST include a \`\`\`mermaid erDiagram block.
 6. NEVER open URLs, browse the web, scrape pages, access the clipboard, or invoke any external tools (browser screenshots, OCR, file read/write, stop/clipboard). The app runs in a browser without any tool-call capability. Analyze any app reference from knowledge and the user's text-only description.
 
 FLOWCHART LAYOUT RULES — MUST FOLLOW, VIOLATION = MESSY DIAGRAM:
@@ -682,7 +683,11 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
         const isTruncatedPRD = (content) => {
             if (!content) return false;
             const headings = (content || '').match(/(?:\n|^)##\s+(\d+)\./gm) || [];
-            const lastNum = headings.length > 0 ? parseInt(headings[headings.length - 1].match(/(\d+)/)[1], 10) : -1;
+            const nums = headings.map(h => parseInt(h.match(/(\d+)/)[1], 10));
+            const lastNum = nums.length > 0 ? nums[nums.length - 1] : -1;
+            // Shortcut: missing "## 1." means the model skipped Sections 1-7 (e.g. emitted a
+            // standalone Section 8 guide); regenerate the full PRD instead of keeping it.
+            if (!nums.includes(1)) return true;
             if (lastNum < 7) return true;
             const lastLine = (content || '').split('\n').pop().trim();
             return lastLine.endsWith('|');

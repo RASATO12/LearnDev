@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Integration test: verifies actual behavior of getSection8Instructions and normalizeMojibake
-// Simulates real runtime context and checks output correctness.
+// Integration test: verifies actual behavior of getSection8Instructions, normalizeMojibake,
+// and PRD truncation detection (isTruncatedPRD). Simulates real runtime context and checks output correctness.
 
 console.log('Running E2E test for Section 8 generation...\n');
 
@@ -135,6 +135,41 @@ check("COMPOSE (uppercase) → android rules", composeUpper, "- **Layout:** Use 
 // Test 15: ReactNAME casing -> js rules
 const reactMix = getSection8Instructions("web", "REACT JS");
 check("REACT JS (uppercase/space) → js rules", reactMix, "- **Typography:** Use rem");
+
+
+// Truncation detection: a standalone Section 8 guide (the SpecCheck/WASM bug case) must be
+// detected as truncated so the app regenerates the full PRD instead of showing a fragment.
+function isTruncatedPRD(content) {
+    if (!content) return false;
+    const headings = (content || '').match(/(?:\n|^)##\s+(\d+)\./gm) || [];
+    const nums = headings.map(h => parseInt(h.match(/(\d+)/)[1], 10));
+    const lastNum = nums.length > 0 ? nums[nums.length - 1] : -1;
+    if (!nums.includes(1)) return true;
+    if (lastNum < 7) return true;
+    const lastLine = (content || '').split('\n').pop().trim();
+    return lastLine.endsWith('|');
+}
+
+const fullPRD = [1,2,3,4,5,6,7,8].map(n => `## ${n}. Section ${n}\nbody`).join('\n\n');
+
+// Test 16: full PRD sections 1-8 -> NOT truncated
+check("full PRD sections 1-8 → not truncated", isTruncatedPRD(fullPRD) ? 'yes' : 'no', 'no');
+
+// Test 17: standalone Section 8 (model skipped sections 1-7) -> truncated
+const onlySection8 = "SpecCheck WASM Guidelines\n\n## 8. AGENTS.md File Guide\nProject Context:\n- Platform-Target: web-app";
+check("standalone Section 8 (no ## 1.) → truncated", isTruncatedPRD(onlySection8) ? 'yes' : 'no', 'yes');
+
+// Test 18: generation stopped at Section 6 -> truncated
+const stopsAtSix = [1,2,3,4,5,6].map(n => `## ${n}. Section ${n}\nbody`).join('\n\n');
+check("stops at Section 6 → truncated", isTruncatedPRD(stopsAtSix) ? 'yes' : 'no', 'yes');
+
+// Test 19: response ends mid-table (last line ends with |) -> truncated
+const endsWithPipe = fullPRD + '\n| col1 | col2 |';
+check("ends with table pipe → truncated", isTruncatedPRD(endsWithPipe) ? 'yes' : 'no', 'yes');
+
+// Test 20: section 1 missing but 8 present via headings 2-8 -> truncated
+const noSectionOne = [2,3,4,5,6,7,8].map(n => `## ${n}. Section ${n}\nbody`).join('\n\n');
+check("sections 2-8 without ## 1. → truncated", isTruncatedPRD(noSectionOne) ? 'yes' : 'no', 'yes');
 
 
 // Summary
