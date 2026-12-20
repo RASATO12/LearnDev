@@ -172,6 +172,52 @@ const noSectionOne = [2,3,4,5,6,7,8].map(n => `## ${n}. Section ${n}\nbody`).joi
 check("sections 2-8 without ## 1. → truncated", isTruncatedPRD(noSectionOne) ? 'yes' : 'no', 'yes');
 
 
+// v65: after 3 attempts a guide-only response (un-numbered AGENTS.md-style headings) must be
+// rejected with a visible error, never displayed as a success. Simulates the sanitizePRD guard.
+function sanitizePRD(text) {
+    let content = (text || '').trim();
+    const heading = content.indexOf('\n# ');
+    if (heading > 0) content = content.slice(heading + 1).trim();
+    if (!content || /^ERROR|I cannot|I can't|unable to/i.test(content)) {
+        throw new Error('The model did not return a valid PRD. Please try again.');
+    }
+    if (!/(?:\n|^)##\s+1\./.test(content)) {
+        throw new Error('Model menghasilkan dokumen panduan engineering (gaya AGENTS.md), bukan PRD lengkap Section 1-8. Tekan Generate PRD lagi, atau ubah prompt agar meminta PRD untuk aplikasi.');
+    }
+    return content;
+}
+
+// Test 21: guide-only AGENTS.md with un-numbered H2s (the SpecCheck paste) -> truncated
+const guideOnlyDoc = `# AGENTS.md: SpecCheck WASM Engineering Guidelines
+
+## Project Context
+- **Platform-Target:** web-app
+- **Tech Stack:** Rust, TypeScript, Vite
+
+## Design System Summary
+- **Color Palette:** Background #0B0E14
+
+## Database Schema Summary (IndexedDB)
+- ANALYSIS_SESSIONS: id PK
+
+## Web Worker RPC Interface Summary
+- AUDIO_DECODE_AND_ANALYZE
+`;
+check("guide-only AGENTS.md (un-numbered H2s) → truncated", isTruncatedPRD(guideOnlyDoc) ? 'yes' : 'no', 'yes');
+
+// Test 22: guide-only doc -> sanitizePRD throws the friendly Indonesian message
+let guardMsg = '';
+try { sanitizePRD(guideOnlyDoc); } catch (e) { guardMsg = e.message; }
+check("guide-only AGENTS.md → rejected with friendly message", guardMsg, 'bukan PRD lengkap');
+
+// Test 23: the friendly message itself must not contain an em dash (R-02)
+check("guard message has no em dash (R-02)", guardMsg.includes('—') ? 'no' : 'yes', 'yes');
+
+// Test 24: full PRD still passes the guard and keeps its content
+const cleanPRD = '# MyApp PRD\n\n' + fullPRD;
+check("full PRD → accepted by guard", sanitizePRD(cleanPRD), '## 1. Section 1');
+
+
 // Summary
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);

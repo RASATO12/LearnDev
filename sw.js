@@ -1,4 +1,4 @@
-const CACHE_NAME = 'learndev-v4';
+const CACHE_NAME = 'learndev-v5';
 const ASSETS = [
     './index.html',
     './app.js',
@@ -6,7 +6,6 @@ const ASSETS = [
     './manifest.json',
     './favicon.ico',
     './favicon.svg',
-    'https://unpkg.com/lucide@latest',
     'https://cdn.jsdelivr.net/npm/sweetalert2@11',
     'https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css',
     'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css',

@@ -505,6 +505,7 @@ Platform-Specific Rules:
 `;
         return `You are a world-class Principal Staff Software Architect & Lead Product Designer.
 Your task is to generate a comprehensive, high-level, structured, modular technical PRD (Project Requirements Document) ready for developer implementation.
+Your ONLY valid output is the complete 8-section PRD document defined in DOCUMENT STRUCTURE below. Any other document format is invalid.
 
 ${replikaMode ? `
 REPLICA MODE — TARGET APP RECON (ACTIVE):
@@ -535,7 +536,7 @@ STRUCTURE & INTEGRITY RULES (ABSOLUTE):
 3. Mermaid diagrams MUST use valid and simple syntax (flowchart TD or erDiagram). Use double quotes for text containing parentheses or special characters (e.g., ["Frontend (Client)"], STORES ||--o{ USERS : "has").
 4. OUTPUT LANGUAGE MUST BE ENGLISH. Translate the user's idea from any language (Indonesian, etc.) into English automatically. The entire PRD content — explanations, section headings, feature names, Mermaid diagram labels, database schema, API endpoints — must be in English. NEVER use the user's native language in the output document.
 5. MANDATORY SECTIONS — NEVER skip, collapse, or shorten these: "## 3. Product Design Specification" (color palette, typography scale, interface layout) and "## 5. Database Schema (ERD)". If the user idea seems simple, still produce both in full.
-7. COMPLETE DOCUMENT: generate ALL sections 1-8 in order, starting at "## 1." and ending at "## 8.". The output is a full PRD — NEVER emit Section 8 alone or skip Sections 1-7, even when the idea sounds like an "engineering guide", "rules", or "spec" document. Section 5 MUST include a \`\`\`mermaid erDiagram block.
+7. COMPLETE DOCUMENT: generate ALL sections 1-8 in order, starting at "## 1." and ending at "## 8.". The output is a full PRD — NEVER emit Section 8 alone or skip Sections 1-7, even when the idea sounds like an "engineering guide", "rules", or "spec" document. If the user's request literally asks for an AGENTS.md, engineering guidelines, coding rules, or a spec document, treat it as the subject of a full PRD: generate ALL sections 1-8 and embed the requested guide as Section 8. NEVER output the guide alone. Section 5 MUST include a \`\`\`mermaid erDiagram block.
 6. NEVER open URLs, browse the web, scrape pages, access the clipboard, or invoke any external tools (browser screenshots, OCR, file read/write, stop/clipboard). The app runs in a browser without any tool-call capability. Analyze any app reference from knowledge and the user's text-only description.
 
 FLOWCHART LAYOUT RULES — MUST FOLLOW, VIOLATION = MESSY DIAGRAM:
@@ -713,6 +714,12 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
             if (heading > 0) content = content.slice(heading + 1).trim();
             if (!content || /^ERROR|I cannot|I can't|unable to/i.test(content)) {
                 throw new Error('The model did not return a valid PRD. Please try again.');
+            }
+            // shortcut: a complete PRD always starts the numbered sections at "## 1.". Content
+            // with no Section 1 (e.g. a standalone AGENTS.md-style guide after retries ran out)
+            // is not a PRD; reject it instead of displaying a wrong-format document as success.
+            if (!/(?:\n|^)##\s+1\./.test(content)) {
+                throw new Error('Model menghasilkan dokumen panduan engineering (gaya AGENTS.md), bukan PRD lengkap Section 1-8. Tekan Generate PRD lagi, atau ubah prompt agar meminta PRD untuk aplikasi.');
             }
             return content;
         };
