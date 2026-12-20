@@ -1349,7 +1349,7 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
         let zoomScale = 1;
 
         const overlay = document.createElement('div');
-        overlay.className = 'fixed inset-0 z-50 bg-[#0b0f17]/95 backdrop-blur-md flex flex-col items-center justify-between p-4 overflow-hidden';
+        overlay.className = 'fixed inset-0 z-50 bg-[#0b0f17] flex flex-col items-center justify-between p-4 overflow-hidden';
 
         const headerBar = document.createElement('div');
         headerBar.className = 'w-full flex items-center justify-between z-10 bg-slate-900/90 border border-slate-800 p-2.5 rounded-xl max-w-4xl shadow-2xl';
@@ -1522,13 +1522,13 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
                 // Pesan error agar mudah dibaca oleh user
                 let msg = err.message;
                 if (msg.startsWith('The model did not return a valid PRD')) {
-                    msg = 'Dokumen PRD yang dihasilkan tidak lengkap atau terpotong — silakan tekan Generate PRD lagi.';
+                    msg = 'Dokumen PRD yang dihasilkan tidak lengkap atau terpotong. Silakan tekan Generate PRD lagi.';
                 } else if (msg.startsWith('Terpotong')) {
-                    msg = `Dokumen terpotong (percobaan ${msg.slice(msg.indexOf('(')) + 1}) — silakan tekan Generate PRD lagi.`;
+                    msg = `Dokumen terpotong (percobaan ${msg.slice(msg.indexOf('(')) + 1}). Silakan tekan Generate PRD lagi.`;
                 } else if (msg.startsWith('Network error')) {
                     msg = 'Akses jaringan gagal (offline?). Cek koneksi internet dan ulangi lagi.';
                 } else if (msg.startsWith('9Router error')) {
-                    msg = 'Akses endpoint 9Router gagal — cek URL dan kunci API.';
+                    msg = 'Akses endpoint 9Router gagal. Cek URL dan kunci API.';
                 }
 
                 if (generationProgress) {
