@@ -19,6 +19,131 @@ document.addEventListener('DOMContentLoaded', () => {
     const generateText = el('generateText');
     const generateSpinner = el('generateSpinner');
 
+    // Design Kit (rules distilled from installed OpenCode skills; static so the PWA works offline)
+    const designKitsEl = el('designKits');
+    const KITS_STORAGE = 'learndev_design_kits';
+    const DESIGN_KITS = {
+        antislop: {
+            label: 'Anti-Slop UI',
+            source: 'antislop skill family (MIT, claudekit)',
+            concise: 'no purposeless gradients/glow/glass, WCAG AA contrast, visible focus, 44px targets, real empty/loading/error states, max 2-3 base colors + 1 accent',
+            rules: [
+                'No decorative gradients, glows, glassmorphism, or gradient text unless it serves a function.',
+                'Color contrast WCAG 2.1 AA: 4.5:1 body text, 3:1 large text and UI boundaries.',
+                'Visible focus state on every interactive element; never remove focus outlines.',
+                'Touch/click targets minimum 44x44px.',
+                'Every async surface ships loading, empty, and error states with guidance copy.',
+                'Palette limited to 2-3 base colors plus one accent; no emoji labels, no pulsing elements, no uppercase tracked micro-labels.'
+            ]
+        },
+        daisyui: {
+            label: 'DaisyUI + Tailwind',
+            source: 'summarized from public DaisyUI docs (MIT project)',
+            concise: 'Tailwind plugin with semantic component classes (btn/card/badge/input/modal) themed via data-theme and CSS variables per palette role',
+            rules: [
+                'Install as a Tailwind plugin (plugins in tailwind.config) and set the theme via the data-theme attribute on <html>.',
+                'Define palettes as CSS variables for primary/secondary/accent/neutral/base/info/success/warning/error.',
+                'Use semantic component classes: btn, card, badge, input, select, modal, drawer, tabs, table, alert, toast.',
+                'Use responsive modifiers (sm:/lg:) and variant classes (btn-primary, btn-outline) instead of custom CSS.',
+                'Ship a light and a dark daisyui theme.'
+            ]
+        },
+        'design-system': {
+            label: 'Design System Tokens',
+            source: 'design-system skill (MIT, claudekit)',
+            concise: 'three-layer tokens (primitive -> semantic -> component) as CSS variables plus documented type/spacing scales and component specs',
+            rules: [
+                'Tokens in three layers: primitive (raw values), semantic (role meaning), component (per-widget).',
+                'Expose tokens as CSS variables; never hardcode raw color/size values inside components.',
+                'Document a named type scale and a named spacing scale.',
+                'Each core component gets a spec: anatomy, states (default/hover/focus/active/disabled), variants.',
+                'Dark mode swaps semantic token values, not per-component overrides.'
+            ]
+        },
+        shadcn: {
+            label: 'shadcn/Tailwind Components',
+            source: 'ui-styling skill (MIT, claudekit)',
+            concise: 'Radix primitives + Tailwind, copy-in accessible components (dialog/dropdown/form/table/tabs/toast) themed by CSS token variables with token-based dark mode',
+            rules: [
+                'Build on Radix UI primitives + Tailwind CSS; components are copied into the project, not imported as a package dependency.',
+                'Theme with CSS variables (background/foreground/primary/...) and toggle the `dark` class for dark mode.',
+                'Prefer accessible primitives: dialog, dropdown-menu, form, table, tabs, toast, tooltip.',
+                'Compose forms from labeled fields with built-in validation states, never raw inputs without labels.'
+            ]
+        },
+        unslop: {
+            label: 'Unslop Redline',
+            source: 'unslop skill (CC-BY-4.0, Damir Sokolovsky)',
+            concise: 'derive the visual direction from the product itself; fix order spacing, color, icons, copy, type, layout; ban emoji labels, purple gradients, glossy blobs',
+            rules: [
+                'Find the visual direction from the product domain itself, not from trend templates.',
+                'Fix order: spacing, then color, then icons, then copy, then type, then layout, then details/motion.',
+                'No emoji labels, no purple gradients or glow, no glossy blobs, no sparkle "New" badges.',
+                'Vary rhythm: mixed spacing and type sizes instead of uniform card grids.',
+                'Motion is subtle and explains hierarchy; nothing pulses or flashes.'
+            ]
+        },
+        'ui-ux-pro-max': {
+            label: 'UI/UX Pro Max',
+            source: 'ui-ux-pro-max skill (source license not declared; added at owner request)',
+            concise: 'choose from documented design data (named styles, product palettes, proven font pairings, UX guidelines, chart types) rather than inventing tokens',
+            rules: [
+                'Pick a named style direction and a product palette from a documented set instead of inventing colors.',
+                'Select font pairings from proven combinations (one display, one body).',
+                'Follow documented UX guidelines for hierarchy, feedback, and error prevention.',
+                'Render data with the chart type matching the data shape; keep chart styling consistent with the palette.'
+            ]
+        },
+        impeccable: {
+            label: 'Impeccable Craft',
+            source: 'impeccable skill (source license not declared; added at owner request)',
+            concise: 'strong visual hierarchy, low cognitive load, deliberate micro-interactions, full edge-case and empty states, accessibility and responsiveness as acceptance criteria',
+            rules: [
+                'One clear primary action per screen; visual hierarchy decides where the eye goes first.',
+                'Minimize cognitive load: progressive disclosure, no orphan fields, group related settings.',
+                'Micro-interactions give feedback (state changes, confirmations) but never delay the task.',
+                'Design every edge case: empty, loading, error, offline, permission denied, long content.',
+                'Accessibility and responsive behavior are acceptance criteria, not polish.'
+            ]
+        }
+    };
+    let activeKits = new Set();
+    const saveDesignKits = () => {
+        try { localStorage.setItem(KITS_STORAGE, JSON.stringify([...activeKits])); } catch (e) { console.error('Failed to save design kits:', e); }
+    };
+    const loadDesignKits = () => {
+        try {
+            const raw = JSON.parse(localStorage.getItem(KITS_STORAGE) || '[]');
+            activeKits = new Set(Array.isArray(raw) ? raw.filter((k) => DESIGN_KITS[k]) : []);
+        } catch (e) {
+            activeKits = new Set();
+            console.error('Failed to load design kits:', e);
+        }
+    };
+    const syncKitChips = () => {
+        if (!designKitsEl) return;
+        designKitsEl.querySelectorAll('button[data-kit]').forEach((btn) => {
+            const on = activeKits.has(btn.dataset.kit);
+            btn.classList.toggle('bg-emerald-600', on);
+            btn.classList.toggle('border-emerald-500', on);
+            btn.classList.toggle('text-white', on);
+            btn.classList.toggle('bg-slate-800', !on);
+            btn.classList.toggle('border-slate-700', !on);
+            btn.classList.toggle('text-slate-300', !on);
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+    };
+    if (designKitsEl) {
+        designKitsEl.querySelectorAll('button[data-kit]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const key = btn.dataset.kit;
+                if (activeKits.has(key)) activeKits.delete(key); else activeKits.add(key);
+                saveDesignKits();
+                syncKitChips();
+            });
+        });
+    }
+
     const replikaUrlEl = el('replikaUrl');
     const replikaToggle = el('replikaToggle');
     const replikaTrack = el('replikaTrack');
@@ -475,6 +600,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 "- Choose appropriate patterns (MVVM, clean architecture, microservices, etc.) based on stack.\n";
         }
 
+        const kitNotes = [...activeKits].filter((k) => DESIGN_KITS[k])
+            .map((k) => `${DESIGN_KITS[k].label}: ${DESIGN_KITS[k].concise} (source: ${DESIGN_KITS[k].source})`);
+        if (kitNotes.length) {
+            note += "\n- **Design Kit constraints (honor alongside Section 3):**\n" + kitNotes.map((n) => `  - ${n}\n`).join('');
+        }
+
         return normalizeMojibake(note.trim());
     }
 
@@ -487,6 +618,11 @@ const buildSystemPrompt = () => {
         const isCompress = toggleCompress && toggleCompress.checked;
         const isConcise = toggleConcise && toggleConcise.checked;
         const isMinimalist = toggleMinimalist && toggleMinimalist.checked;
+
+        const kitEntries = [...activeKits].filter((k) => DESIGN_KITS[k]);
+        const designKitBlock = kitEntries.length === 0 ? '' : (isCompress
+            ? kitEntries.map((k) => `- ${DESIGN_KITS[k].label}: ${DESIGN_KITS[k].concise} (source: ${DESIGN_KITS[k].source})`).join('\n')
+            : kitEntries.map((k) => `- ${DESIGN_KITS[k].label} (source: ${DESIGN_KITS[k].source})\n   - ${DESIGN_KITS[k].rules.join('\n   - ')}`).join('\n'));
 
 
         const platformRules = `
@@ -560,6 +696,7 @@ DOCUMENT STRUCTURE:
 ## 3. Product Design Specification
 This section is MANDATORY — produce it in full detail even for a minimal product.
 - Selected Visual Theme: ${selectedTheme}
+${designKitBlock ? `- Design Kit Rules (MUST FOLLOW):\n${designKitBlock}` : ''}
 - Color Palette: a role-to-hex table covering Background, Surface, Primary Accent, Secondary Accent, Success, Warning, Error, Text Primary, Text Secondary, and Border colors. Give the exact hex code for every role (e.g. Background #0B0F17, Primary Accent #10B981).
 - Typography Scale: font families (sans/serif/mono), the full type scale (xs, sm, base, lg, xl, 2xl, 3xl) with size in **rem/px (sp for Android)**, font weights, and line-heights, plus where each size is used.
 - Interface Layout: spacing scale, grid/column structure, responsive breakpoints (mobile, tablet, desktop), core UI components (buttons, inputs, cards, navigation, modals), and the overall page shell for the main screens.
@@ -1735,6 +1872,9 @@ let agentSection = normalizeMojibake(out.join("\n")
             if (uiTheme && uiTheme.value) {
                 shareUrl.searchParams.set('theme', uiTheme.value);
             }
+            if (activeKits.size > 0) {
+                shareUrl.searchParams.set('kits', [...activeKits].join(','));
+            }
 
             if (navigator.share) {
                 try {
@@ -2049,5 +2189,7 @@ let agentSection = normalizeMojibake(out.join("\n")
     }
 
     loadPlatformSettings();
+    loadDesignKits();
+    syncKitChips();
     console.log('LearnDev PRD Generator Initialized Successfully');
 });

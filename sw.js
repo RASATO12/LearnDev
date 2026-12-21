@@ -1,4 +1,4 @@
-const CACHE_NAME = 'learndev-v5';
+const CACHE_NAME = 'learndev-v6';
 const ASSETS = [
     './index.html',
     './app.js',

@@ -351,6 +351,21 @@
                         <input type="text" id="uiThemeCustom" class="hidden w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/25 transition placeholder-slate-400 mt-1" placeholder="Deskripsikan tema UI yang diinginkan...">
                     </div>
 
+                    <!-- NEW: Design Kit chips (rules distilled from installed OpenCode skills) -->
+                    <div class="space-y-2">
+                        <label class="block text-xs font-medium text-emerald-300">Design Kit (Opsional)</label>
+                        <div id="designKits" class="flex flex-wrap gap-1.5">
+                            <button type="button" data-kit="antislop" class="min-w-[110px] px-3 py-2 min-h-[44px] text-[11px] font-semibold bg-slate-800 border border-slate-700 text-slate-300 rounded-lg hover:bg-slate-700 hover:border-emerald-500/40 hover:text-emerald-300 transition" aria-pressed="false">Anti-Slop UI</button>
+                            <button type="button" data-kit="daisyui" class="min-w-[110px] px-3 py-2 min-h-[44px] text-[11px] font-semibold bg-slate-800 border border-slate-700 text-slate-300 rounded-lg hover:bg-slate-700 hover:border-emerald-500/40 hover:text-emerald-300 transition" aria-pressed="false">DaisyUI + Tailwind</button>
+                            <button type="button" data-kit="design-system" class="min-w-[110px] px-3 py-2 min-h-[44px] text-[11px] font-semibold bg-slate-800 border border-slate-700 text-slate-300 rounded-lg hover:bg-slate-700 hover:border-emerald-500/40 hover:text-emerald-300 transition" aria-pressed="false">Design System Tokens</button>
+                            <button type="button" data-kit="shadcn" class="min-w-[110px] px-3 py-2 min-h-[44px] text-[11px] font-semibold bg-slate-800 border border-slate-700 text-slate-300 rounded-lg hover:bg-slate-700 hover:border-emerald-500/40 hover:text-emerald-300 transition" aria-pressed="false">shadcn/Tailwind</button>
+                            <button type="button" data-kit="unslop" class="min-w-[110px] px-3 py-2 min-h-[44px] text-[11px] font-semibold bg-slate-800 border border-slate-700 text-slate-300 rounded-lg hover:bg-slate-700 hover:border-emerald-500/40 hover:text-emerald-300 transition" aria-pressed="false">Unslop Redline</button>
+                            <button type="button" data-kit="ui-ux-pro-max" class="min-w-[110px] px-3 py-2 min-h-[44px] text-[11px] font-semibold bg-slate-800 border border-slate-700 text-slate-300 rounded-lg hover:bg-slate-700 hover:border-emerald-500/40 hover:text-emerald-300 transition" aria-pressed="false">UI/UX Pro Max</button>
+                            <button type="button" data-kit="impeccable" class="min-w-[110px] px-3 py-2 min-h-[44px] text-[11px] font-semibold bg-slate-800 border border-slate-700 text-slate-300 rounded-lg hover:bg-slate-700 hover:border-emerald-500/40 hover:text-emerald-300 transition" aria-pressed="false">Impeccable Craft</button>
+                        </div>
+                        <p class="text-[11px] text-slate-400">Suntik aturan desain dari skill terinstall ke Section 3 PRD &amp; Execution Notes. Bisa pilih lebih dari satu.</p>
+                    </div>
+
                     <div class="bg-slate-800/40 border border-slate-700/60 rounded-lg p-3 space-y-2.5">
                         <div class="flex items-center justify-between">
                             <div class="flex items-center space-x-1.5 text-slate-200 text-xs font-semibold">
@@ -487,7 +502,7 @@
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
-    <script src="./app.js?v=65"></script>
+    <script src="./app.js?v=66"></script>
 </body>
 
 </html>

@@ -3,7 +3,7 @@
 A lightweight Single-Page Application to generate structured PRDs (Project Requirements Documents) using
 Gemini 2.5 Flash / Pro (or any OpenAI-compatible endpoint via 9Router) with a pure client-side stack.
 
-Tech: HTML5, Tailwind CSS (v3.4.19), Vanilla JS, Mermaid, SweetAlert2, Lucide icons.
+Tech: HTML5, Tailwind CSS (v3.4.19), Vanilla JS, Mermaid, SweetAlert2, Font Awesome icons.
 PWA enabled via `sw.js` + `manifest.json`.
 
 ## Index
@@ -18,6 +18,7 @@ PWA enabled via `sw.js` + `manifest.json`.
 | 6 | History |
 | 7 | Theme |
 | 8 | Development / Cache Busting |
+| 9 | **Design Kit (Opsional)** |
 
 ---
 
@@ -118,24 +119,46 @@ Pick `Dark (Emerald)` or `Light` from the top dropdown. `uiTheme` and the dark/l
 
 ## 8. Development / Cache Busting
 
-- `app.js` has a **cache buster** in `index.html`: `<script src="./app.js?v=65"></script>`. Every change to `app.js` must bump this number (v47 → v48 → v49 ...).
+- `app.js` has a **cache buster** in `index.html`: `<script src="./app.js?v=66"></script>`. Every change to `app.js` must bump this number (v47 → v48 → v49 ...).
 - A model response that stops before the last sections (Section 7/8) or ends on an unfinished table row is detected as **truncated** — the call is retried twice with exponential backoff before failing.
 - **Platform-aware units:** Android/Kotlin/Compose uses `sp`/`dp`; web uses `rem`/`px` — forced on both the PRD design section (Section 3) and the AGENTS.md guide (Section 8).
 - `style.css` is a hand-compiled Tailwind v3.4.19 subset — new utilities must be appended manually.
 - Nodes served by `node .bcode/serve.js` on port 8899.
 - Mermaid `htmlLabels: false` + `sanitizeSvgForCanvas` are the only text-rendering paths to keep PNG/JPG export working.
 
+## 9. Design Kit (Opsional)
+
+A chip row under *Tema Visual UI*. Each active chip injects a compact rules block (distilled from installed OpenCode skills, embedded statically so the PWA still works offline) into two places:
+
+- **Section 3 of the PRD** — a `Design Kit Rules (MUST FOLLOW)` block right under *Selected Visual Theme*. With *Compress Prompt* active, each kit collapses to a single sentence.
+- **Execution Notes for Agents** (AGENTS.md download) — one line per kit so the coding agent honors the same constraints.
+
+Kits are multi-select, persisted in `localStorage` (`learndev_design_kits`), and carried in the share URL as a `kits` comma-param.
+
+| Kit | Source | License |
+|---|---|---|
+| Anti-Slop UI | `antislop` / `antislop-ui` / `antislop-human` skills | MIT (claudekit) |
+| DaisyUI + Tailwind | public DaisyUI docs (no installed skill exists) | MIT |
+| Design System Tokens | `design-system` skill | MIT (claudekit) |
+| shadcn/Tailwind Components | `ui-styling` skill | MIT (claudekit) |
+| Unslop Redline | `unslop` skill | CC-BY-4.0 (Damir Sokolovsky) |
+| UI/UX Pro Max | `ui-ux-pro-max` skill | not declared — added at owner request |
+| Impeccable Craft | `impeccable` skill | not declared — added at owner request |
+
+Rule text is a distillation, never a copy of the skill files; each kit block carries its source + license attribution inline.
+
 ## Lints / Tests
 
 Located in `.bcode/`:
 
-- `test_live_v62.cjs` — checks HTML/JS/CSS/prompt structure against the live file layout (60/60).
+- `test_live_v62.cjs` — checks HTML/JS/CSS/prompt structure against the live file layout (123/123).
 - `test_sanitize_prd.cjs` — sanitizePRD error-stub stripping units (8/8).
 - `test_truncated_prd.cjs` — truncated-PRD detection + exponential retry (8/8).
-- `test_e2e_section8.js` — runtime E2E test for getSection8Instructions (case-insensitivity, mojibake, platform matching) (19/19).
+- `test_e2e_section8.js` — runtime E2E test for getSection8Instructions (case-insensitivity, mojibake, platform matching) (28/28).
 - `test_extract_full_prd_sections.cjs` — end-to-end download/AP context test (17/17).
 - `test_prompt_sections.cjs` — section structure test (14/14).
 - `test_subgraph_clean.cjs` — Mermaid subgraph normalization.
 - `test_extract_real_source.cjs` — AGENTS.md extraction fidelity.
+- `test_design_kits.cjs` — Design Kit registry validity + both prompt injection forms.
 
 To run: `node .bcode/test_live_v62.cjs`.
