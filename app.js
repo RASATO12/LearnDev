@@ -716,6 +716,8 @@ This section is MANDATORY — produce it in full even if the schema is simple.
 - A visual ERD diagram using Mermaid erDiagram syntax (see rules below).
 - Table definitions, columns, data types, indexes, and key relationships.
 - If the app is an Android / productivity / calendar app, the task entity must include \`scheduled_date\`, \`scheduled_slot_start\`, and \`scheduled_slot_end\` so rescheduling to an empty next-day slot is possible.
+- Date/time columns (deadlines, scheduled_date, slot start/end, timestamps) must use \`date\`, \`time\`, or \`timestamp\` types — never \`string\`, so a coding agent can use real date comparisons and time arithmetic.
+- Never store raw base64 payloads (signatures, images, files) as table columns; use a storage URL or blob key column instead.
 
 ERD SYNTAX RULES — MUST FOLLOW EXACTLY, VIOLATION = BROKEN DIAGRAM:
 (a) EVERY entity MUST have a full attribute body in braces. NEVER list an entity name on a relationship line without defining its body.
@@ -1262,7 +1264,7 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
         if (!generatedMarkdown) return 'PRD-LearnDev';
         const match = generatedMarkdown.match(/^#\s+(.+)$/m);
         if (match) {
-            return match[1].replace(/[\/\\:*?"<>|#]/g, '').trim().replace(/\s+/g, '-');
+            return match[1].replace(/[\/\\:*?"<>|#]/g, '').trim().replace(/\s+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '');
         }
         return 'PRD-LearnDev';
     };
