@@ -844,6 +844,11 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
             return { retry: false, content: content || '' };
         };
 
+        // Guide-only correction: when the model emits an AGENTS.md-style guide instead of the
+        // PRD, the auto-retry re-sends the request with this nudge appended to the user turn.
+        let guideOnlyAttempts = 0;
+        const GUIDE_ONLY_HINT = '\n\nCRITICAL CORRECTION: Your previous response was an engineering guide (AGENTS.md style), not a PRD - REJECTED. Emit the full 8-section PRD now: first line "# [App Name] - Project Requirements Document (PRD)", then "## 1. Executive Summary & Problem Statement" through "## 8.". Never output an AGENTS.md guide as the main document.';
+
         // Strip a model error stub (e.g. "ERROR: Cannot read clipboard ...") that sometimes
         // precedes the actual PRD document. Returns the document from the first heading;
         // throws a friendly error if the content is still unusable.
@@ -858,7 +863,7 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
             // with no Section 1 (e.g. a standalone AGENTS.md-style guide after retries ran out)
             // is not a PRD; reject it instead of displaying a wrong-format document as success.
             if (!/(?:\n|^)##\s+1\./.test(content)) {
-                throw new Error('Model menghasilkan dokumen panduan engineering (gaya AGENTS.md), bukan PRD lengkap Section 1-8. Tekan Generate PRD lagi, atau ubah prompt agar meminta PRD untuk aplikasi.');
+                throw new Error('Model menghasilkan dokumen panduan engineering (gaya AGENTS.md), bukan PRD lengkap Section 1-8, setelah percobaan otomatis habis. Tekan Generate PRD lagi, atau ubah prompt agar meminta PRD untuk aplikasi.');
             }
             return content;
         };
@@ -877,7 +882,7 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
                         model: provider,
                         messages: [
                             { role: 'system', content: buildSystemPrompt() },
-                            { role: 'user', content: userPrompt }
+                            { role: 'user', content: guideOnlyAttempts > 0 ? userPrompt + GUIDE_ONLY_HINT : userPrompt }
                         ],
                         temperature: 0.3
                     })
@@ -904,7 +909,11 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
                 try {
                     return sanitizePRD(res9.content);
                 } catch (e) {
-                    if (attempt < 2) return fetchWithRetry(attempt + 1);
+                    if (e.message.includes('dokumen panduan engineering')) guideOnlyAttempts += 1;
+                    if (attempt < MAX_ATTEMPTS) {
+                        await new Promise(r => setTimeout(r, Math.min(2000 * attempt, 10000)));
+                        return fetchWithRetry(attempt + 1);
+                    }
                     throw e;
                 }
             };
@@ -937,11 +946,15 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
 
         const fetchWithRetry = async (attempt = 1) => {
             let res;
+            // On a guide-only retry, rebuild the payload with the corrective nudge appended.
+            const reqPayload = guideOnlyAttempts > 0
+                ? { ...payload, contents: [{ role: 'user', parts: [{ text: `${buildSystemPrompt()}\n\nUSER IDEA:\n${userPrompt}${GUIDE_ONLY_HINT}` }] }] }
+                : payload;
             try {
                 res = await fetch(url, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify(reqPayload)
                 });
             } catch (networkError) {
                 if (attempt < 3) {
@@ -974,7 +987,11 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
             try {
                 return sanitizePRD(gem.content);
             } catch (e) {
-                if (attempt < 2) return fetchWithRetry(attempt + 1);
+                if (e.message.includes('dokumen panduan engineering')) guideOnlyAttempts += 1;
+                if (attempt < MAX_ATTEMPTS) {
+                    await new Promise(r => setTimeout(r, Math.min(2000 * attempt, 10000)));
+                    return fetchWithRetry(attempt + 1);
+                }
                 throw e;
             }
         };

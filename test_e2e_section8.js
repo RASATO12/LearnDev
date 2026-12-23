@@ -182,7 +182,7 @@ function sanitizePRD(text) {
         throw new Error('The model did not return a valid PRD. Please try again.');
     }
     if (!/(?:\n|^)##\s+1\./.test(content)) {
-        throw new Error('Model menghasilkan dokumen panduan engineering (gaya AGENTS.md), bukan PRD lengkap Section 1-8. Tekan Generate PRD lagi, atau ubah prompt agar meminta PRD untuk aplikasi.');
+        throw new Error('Model menghasilkan dokumen panduan engineering (gaya AGENTS.md), bukan PRD lengkap Section 1-8, setelah percobaan otomatis habis. Tekan Generate PRD lagi, atau ubah prompt agar meminta PRD untuk aplikasi.');
     }
     return content;
 }
