@@ -926,8 +926,9 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
             throw new Error('API Key belum diatur. Klik tombol API Key di navbar atas untuk memasukkan Gemini API Key.');
         }
 
-        const modelName = provider.includes('3.8') ? 'gemini-3.8-flash' : (provider.includes('pro') ? 'gemini-2.5-pro' : 'gemini-2.5-flash');
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiKey}`;
+        const primaryModel = provider.includes('3.8') ? 'gemini-3.8-flash' : (provider.includes('pro') ? 'gemini-2.5-pro' : 'gemini-2.5-flash');
+        let fallbackUsed = false;
+        const buildGeminiUrl = (model) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`;
 
         const payload = {
             contents: [
@@ -944,14 +945,15 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
             }
         };
 
-        const fetchWithRetry = async (attempt = 1) => {
+        const fetchWithRetry = async (attempt = 1, model = primaryModel) => {
             let res;
+            const reqUrl = buildGeminiUrl(model);
             // On a guide-only retry, rebuild the payload with the corrective nudge appended.
             const reqPayload = guideOnlyAttempts > 0
                 ? { ...payload, contents: [{ role: 'user', parts: [{ text: `${buildSystemPrompt()}\n\nUSER IDEA:\n${userPrompt}${GUIDE_ONLY_HINT}` }] }] }
                 : payload;
             try {
-                res = await fetch(url, {
+                res = await fetch(reqUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(reqPayload)
@@ -972,6 +974,15 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
                     const delay = Math.min(2000 * attempt * 2, 30000);
                     await new Promise(r => setTimeout(r, delay));
                     return fetchWithRetry(attempt + 1);
+                }
+                // Overload fallback: one retry on Gemini 2.5 Flash when the primary model is
+                // too busy (503/529), so a Google-side spike does not kill the whole request.
+                if (!fallbackUsed && (res.status === 503 || res.status === 529) && model !== 'gemini-2.5-flash') {
+                    fallbackUsed = true;
+                    if (generationProgress) {
+                        generationProgress.innerHTML = `<span class="text-xs text-amber-400"><i class="fa-solid fa-bolt mr-1"></i> ${model} sedang overload - beralih ke Gemini 2.5 Flash...</span>`;
+                    }
+                    return fetchWithRetry(1, 'gemini-2.5-flash');
                 }
                 throw new Error(msg);
             }
@@ -1692,6 +1703,8 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
                     msg = 'Akses jaringan gagal (offline?). Cek koneksi internet dan ulangi lagi.';
                 } else if (msg.startsWith('9Router error')) {
                     msg = 'Akses endpoint 9Router gagal. Cek URL dan kunci API.';
+                } else if (/high demand|overloaded|temporarily unavailable|\b503\b/i.test(msg)) {
+                    msg = 'Model AI sedang overload (503). Tunggu 1-2 menit lalu tekan Generate lagi, atau ganti model / pakai 9Router.';
                 }
 
                 if (generationProgress) {
