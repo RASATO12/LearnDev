@@ -834,8 +834,21 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
         };
         const MAX_ATTEMPTS = 3; // truncated content is retried twice more
         let truncatedAttempts = 0;
+        let guideOnlyAttempts = 0;
         const withRetryOnTruncation = (content) => {
-            if (isTruncatedPRD(content) && truncatedAttempts < MAX_ATTEMPTS - 1) {
+            // Content with no "## 1." is an AGENTS.md-style guide, not a truncated PRD: a bare
+            // retry just re-sends the identical request, so spend the budget on the corrective
+            // nudge instead (fetchWithRetry appends GUIDE_ONLY_HINT while this counter is > 0).
+            const looksLikeGuide = !!(content || '').trim()
+                && !/^ERROR|I cannot|I can't|unable to/i.test(content)
+                && !/(?:\n|^)##\s+1\./.test(content);
+            if (looksLikeGuide && guideOnlyAttempts < MAX_ATTEMPTS - 1) {
+                guideOnlyAttempts += 1;
+                const delay = Math.min(1500 * guideOnlyAttempts, 5000);
+                const e = new Error(`Panduan terdeteksi, mengoreksi (percobaan ${guideOnlyAttempts}/${MAX_ATTEMPTS})`);
+                return { retry: true, content: e, delay };
+            }
+            if (!looksLikeGuide && isTruncatedPRD(content) && truncatedAttempts < MAX_ATTEMPTS - 1) {
                 truncatedAttempts += 1;
                 const delay = Math.min(3000 * truncatedAttempts * 2, 30000);
                 const e = new Error(`Terpotong ... (percobaan ${truncatedAttempts}/${MAX_ATTEMPTS})`);
@@ -846,7 +859,6 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
 
         // Guide-only correction: when the model emits an AGENTS.md-style guide instead of the
         // PRD, the auto-retry re-sends the request with this nudge appended to the user turn.
-        let guideOnlyAttempts = 0;
         const GUIDE_ONLY_HINT = '\n\nCRITICAL CORRECTION: Your previous response was an engineering guide (AGENTS.md style), not a PRD - REJECTED. Emit the full 8-section PRD now: first line "# [App Name] - Project Requirements Document (PRD)", then "## 1. Executive Summary & Problem Statement" through "## 8.". Never output an AGENTS.md guide as the main document.';
 
         // Strip a model error stub (e.g. "ERROR: Cannot read clipboard ...") that sometimes
@@ -909,8 +921,12 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
                 try {
                     return sanitizePRD(res9.content);
                 } catch (e) {
-                    if (e.message.includes('dokumen panduan engineering')) guideOnlyAttempts += 1;
-                    if (attempt < MAX_ATTEMPTS) {
+                    // Guide-only failures share the guide counter from withRetryOnTruncation so
+                    // the truncation budget cannot starve the corrective nudge; other failures
+                    // (e.g. a model error stub) still use the plain attempt budget.
+                    const guideOnly = e.message.includes('dokumen panduan engineering');
+                    if (guideOnly) guideOnlyAttempts += 1;
+                    if ((guideOnly ? guideOnlyAttempts : attempt) < MAX_ATTEMPTS) {
                         await new Promise(r => setTimeout(r, Math.min(2000 * attempt, 10000)));
                         return fetchWithRetry(attempt + 1);
                     }
@@ -998,10 +1014,14 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
             try {
                 return sanitizePRD(gem.content);
             } catch (e) {
-                if (e.message.includes('dokumen panduan engineering')) guideOnlyAttempts += 1;
-                if (attempt < MAX_ATTEMPTS) {
+                // Guide-only failures share the guide counter from withRetryOnTruncation so
+                // the truncation budget cannot starve the corrective nudge; other failures
+                // (e.g. a model error stub) still use the plain attempt budget.
+                const guideOnly = e.message.includes('dokumen panduan engineering');
+                if (guideOnly) guideOnlyAttempts += 1;
+                if ((guideOnly ? guideOnlyAttempts : attempt) < MAX_ATTEMPTS) {
                     await new Promise(r => setTimeout(r, Math.min(2000 * attempt, 10000)));
-                    return fetchWithRetry(attempt + 1);
+                    return fetchWithRetry(attempt + 1, model);
                 }
                 throw e;
             }

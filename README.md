@@ -119,9 +119,9 @@ Pick `Dark (Emerald)` or `Light` from the top dropdown. `uiTheme` and the dark/l
 
 ## 8. Development / Cache Busting
 
-- `app.js` has a **cache buster** in `index.html`: `<script src="./app.js?v=69"></script>`. Every change to `app.js` must bump this number (v47 → v48 → v49 ...).
+- `app.js` has a **cache buster** in `index.html`: `<script src="./app.js?v=70"></script>`. Every change to `app.js` must bump this number (v47 → v48 → v49 ...).
 - A model response that stops before the last sections (Section 7/8) or ends on an unfinished table row is detected as **truncated** — the call is retried twice with exponential backoff before failing.
-- A guide-only response (AGENTS.md-style engineering guide with no Section 1) is rejected and **retried up to 3 total attempts** with a corrective nudge appended to the next request (both 9Router and Gemini paths) before the friendly error is shown.
+- A guide-only response (AGENTS.md-style engineering guide with no Section 1) is detected before the truncation path and **retried up to 3 total attempts with a corrective nudge appended to the next request** (own budget in both 9Router and Gemini paths; model error stubs stay on the plain truncation budget) before the friendly error is shown.
 - When the direct Gemini endpoint is persistently overloaded (503/529) the request **falls back once to `gemini-2.5-flash`** with an amber notice in the progress bar; the raw Google overload message is translated to an actionable Indonesian error.
 - **Platform-aware units:** Android/Kotlin/Compose uses `sp`/`dp`; web uses `rem`/`px` — forced on both the PRD design section (Section 3) and the AGENTS.md guide (Section 8).
 - `style.css` is a hand-compiled Tailwind v3.4.19 subset — new utilities must be appended manually.
@@ -164,5 +164,6 @@ Located in `.bcode/`:
 - `test_design_kits.cjs` — Design Kit registry validity + both prompt injection forms.
 - `test_guide_retry.cjs` — guide-only corrective nudge is ASCII-clean and the retry loop bounds at MAX_ATTEMPTS.
 - `test_overload_fallback.cjs` — overload (503/529) fallback semantics: one 2.5-flash fallback, none on client errors or when 2.5-flash is primary, translation regex matches only overload messages.
+- `test_guide_pipeline.cjs` — full guide/truncation/stub retry pipeline simulation: guide-only content actually sends the corrective nudge on the next request, stub errors stay on the plain budget, all paths bounded at 3.
 
 To run: `node .bcode/test_live_v62.cjs`.
