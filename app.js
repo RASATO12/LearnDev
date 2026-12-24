@@ -835,20 +835,23 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
         const MAX_ATTEMPTS = 3; // truncated content is retried twice more
         let truncatedAttempts = 0;
         let guideOnlyAttempts = 0;
-        const withRetryOnTruncation = (content) => {
+        const withRetryOnTruncation = (content, attempt) => {
             // Content with no "## 1." is an AGENTS.md-style guide, not a truncated PRD: a bare
             // retry just re-sends the identical request, so spend the budget on the corrective
             // nudge instead (fetchWithRetry appends GUIDE_ONLY_HINT while this counter is > 0).
             const looksLikeGuide = !!(content || '').trim()
                 && !/^ERROR|I cannot|I can't|unable to/i.test(content)
                 && !/(?:\n|^)##\s+1\./.test(content);
-            if (looksLikeGuide && guideOnlyAttempts < MAX_ATTEMPTS - 1) {
+            // Single budget gate: offer a retry only while attempts remain. The per-type
+            // counters below just build the progress message and drive the guide-nudge state.
+            if (attempt >= MAX_ATTEMPTS) return { retry: false, content: content || '' };
+            if (looksLikeGuide) {
                 guideOnlyAttempts += 1;
                 const delay = Math.min(1500 * guideOnlyAttempts, 5000);
                 const e = new Error(`Panduan terdeteksi, mengoreksi (percobaan ${guideOnlyAttempts}/${MAX_ATTEMPTS})`);
                 return { retry: true, content: e, delay };
             }
-            if (!looksLikeGuide && isTruncatedPRD(content) && truncatedAttempts < MAX_ATTEMPTS - 1) {
+            if (isTruncatedPRD(content)) {
                 truncatedAttempts += 1;
                 const delay = Math.min(3000 * truncatedAttempts * 2, 30000);
                 const e = new Error(`Terpotong ... (percobaan ${truncatedAttempts}/${MAX_ATTEMPTS})`);
@@ -913,7 +916,7 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
                 }
                 const data = await res.json().catch(() => ({}));
                 const content = data.choices?.[0]?.message?.content || '';
-                const res9 = withRetryOnTruncation(content);
+                const res9 = withRetryOnTruncation(content, attempt);
                 if (res9.retry) {
                     await new Promise(r => setTimeout(r, res9.delay));
                     return fetchWithRetry(attempt + 1);
@@ -1005,11 +1008,10 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
 
             const json = await res.json();
             let text = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
-            const gem = withRetryOnTruncation(text);
+            const gem = withRetryOnTruncation(text, attempt);
             if (gem.retry) {
                 await new Promise(r => setTimeout(r, gem.delay));
-                if (attempt < MAX_ATTEMPTS) return fetchWithRetry(attempt + 1);
-                throw gem.content;
+                return fetchWithRetry(attempt + 1, model);
             }
             try {
                 return sanitizePRD(gem.content);
