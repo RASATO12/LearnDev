@@ -13,16 +13,18 @@ function normalizeMojibake(str) {
 function getSection8Instructions(platform, stack) {
     const lowerStack = (stack || "auto").toLowerCase();
     const lowerPlatform = (platform || "auto").toLowerCase();
+    const isEmbeddedTarget = /iot|embedded|firmware|operating.system|\bos\b/.test(lowerPlatform);
 
     let note = "";
 
-    if (lowerStack.includes("android") || lowerStack.includes("kotlin") || lowerStack.includes("compose")) {
+    if (lowerPlatform.includes("android") || lowerPlatform.includes("mobile") || lowerStack.includes("android") || lowerStack.includes("kotlin") || lowerStack.includes("compose")) {
         note = "\n" +
             "- **Typography:** Use sp for font sizes.\n" +
             "- **Layout:** Use dp for dimensions, margins, padding, elevations.\n" +
             "- **Component Naming:** Material 3 Bottom Navigation = NavigationBar; Bottom Navigation Items = NavigationBarItem.\n" +
             "- **State Management:** Use StateFlow for state exposure; one-off events via SharedFlow.\n" +
-            "- **Compositions:** Wrap computations in remember(key) { derivedStateOf { ... } } to avoid recomposition loops.\n";
+            "- **Compositions:** Wrap computations in remember(key) { derivedStateOf { ... } } to avoid recomposition loops.\n" +
+            "- **Local Data Protection:** Encrypt local databases at rest (e.g. SQLCipher) and keep keys in Android Keystore.\n";
     } else if (lowerStack.includes("javascript") || lowerStack.includes("typescript") || lowerStack.includes("react") || lowerStack.includes("node")) {
         note = "\n" +
             "- **Typography:** Use rem or px for font sizes.\n" +
@@ -35,7 +37,9 @@ function getSection8Instructions(platform, stack) {
             "- **Ownership:** Minimize unsafe blocks; use Result for error handling.\n" +
             "- **Async:** Use Tokio or async-std where appropriate.\n" +
             "- **Testing:** Unit tests, integration tests, and clippy/fmt formatting.\n" +
-            "- **Embedded/OS (if applicable):** Use no_std for embedded; use embedded-hal; consider RTOS; target cross-compilation; define panic strategy.\n";
+            (isEmbeddedTarget
+                ? "- **Embedded/OS (if applicable):** Use no_std for embedded; use embedded-hal; consider RTOS; target cross-compilation; define panic strategy.\n"
+                : "- **Host Runtime:** Use std on host targets; no_std, embedded-hal, and RTOS apply only to embedded/IoT targets.\n");
     } else if (lowerPlatform.includes("desktop")) {
         note = "\n" +
             "- **Window/Layout:** Respect cross-platform windowing; keyboard shortcuts; native integration.\n" +
@@ -71,24 +75,28 @@ function check(name, actual, expected) {
     }
 }
 
-// Test 1: lowercase rust -> rust rules
-const rustLower = getSection8Instructions("mobile-app", "rust");
+// Test 1: lowercase rust on IoT target -> rust + embedded rules
+const rustLower = getSection8Instructions("iot-embedded", "rust");
 check("rust (lowercase) → Cargo", rustLower, "- **Cargo:** Workspace/crate layout");
 check("rust (lowercase) → embedded-hal", rustLower, "embedded-hal");
 check("rust (lowercase) → no_std", rustLower, "no_std");
 check("rust (lowercase) → panic strategy", rustLower, "define panic strategy");
 
-// Test 2: uppercase RUST -> rust rules
-const rustUpper = getSection8Instructions("mobile-app", "RUST");
+// Test 2: uppercase RUST on IoT target -> rust rules
+const rustUpper = getSection8Instructions("iot-embedded", "RUST");
 check("RUST (uppercase) → Cargo", rustUpper, "- **Cargo:** Workspace/crate layout");
 check("RUST (uppercase) → normalized", rustUpper, "embedd");
 
-// Test 3: mixed case Rust -> rust rules
-const rustMixed = getSection8Instructions("mobile-app", "Rust");
-check("Rust (mixed case) → Ownership", rustMixed, "- **Ownership:** Minimize unsafe blocks");
+// Test 3: mobile-app + Rust hybrid (Android POS) -> Android notes, no embedded noise
+const rustMobile = getSection8Instructions("mobile-app", "rust (rust-core), kotlin (Jetpack Compose, Coroutines)");
+check("mobile + Rust → sp units", rustMobile, "- **Typography:** Use sp");
+check("mobile + Rust → SQLCipher", rustMobile, "SQLCipher");
+check("mobile + Rust → Android Keystore", rustMobile, "Android Keystore");
+check("mobile + Rust → no embedded-hal instruction", rustMobile.includes("Use embedded-hal") ? 'yes' : 'no', 'no');
+check("mobile + Rust → no no_std instruction", rustMobile.includes("Use no_std") ? 'yes' : 'no', 'no');
 
-// Test 4: rust with spaces/trimming -> still rust rules
-const rustSpaced = getSection8Instructions("mobile-app", " rust ");
+// Test 4: rust with spaces/trimming on IoT target -> still rust rules
+const rustSpaced = getSection8Instructions("iot-embedded", " rust ");
 check("rust with spaces → Cargo", rustSpaced, "- **Ownership:** Minimize unsafe blocks");
 
 // Test 5: android lowercase -> android rules
@@ -100,7 +108,7 @@ const jsLower = getSection8Instructions("web", "javascript");
 check("javascript (lowercase) → rem/px", jsLower, "- **Typography:** Use rem or px");
 
 // Test 7: mojibake normalization - em-dash becomes hyphen
-const rustWithDash = getSection8Instructions("mobile-app", "rust");
+const rustWithDash = getSection8Instructions("iot-embedded", "rust");
 const checkNoEmDash = rustWithDash.includes('—') ? 'no' : 'yes';
 check("Mojibake: no em-dash", checkNoEmDash, "yes");
 
@@ -121,7 +129,7 @@ const backend = getSection8Instructions("Backend", "auto");
 check("Backend platform → Service Boundaries", backend, "- **Service Boundaries:**");
 
 // Test 12: case de-rusting with trailing space
-const rustTrim = getSection8Instructions("mobile-app", " rust  ");
+const rustTrim = getSection8Instructions("iot-embedded", " rust  ");
 check("rust trimmed → Cargo", rustTrim, "- **Ownership:** Minimize unsafe blocks");
 
 // Test 13: lowercase api -> backend rules

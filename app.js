@@ -558,16 +558,18 @@ document.addEventListener('DOMContentLoaded', () => {
         function getSection8Instructions() {
         const lowerStack = (techStack || "auto").toLowerCase();
         const lowerPlatform = (targetPlatform || "auto").toLowerCase();
+        const isEmbeddedTarget = /iot|embedded|firmware|operating.system|\bos\b/.test(lowerPlatform);
 
         let note = "";
 
-        if (lowerStack.includes("android") || lowerStack.includes("kotlin") || lowerStack.includes("compose")) {
+        if (lowerPlatform.includes("android") || lowerPlatform.includes("mobile") || lowerStack.includes("android") || lowerStack.includes("kotlin") || lowerStack.includes("compose")) {
             note = "\n" +
                 "- **Typography:** Use sp for font sizes.\n" +
                 "- **Layout:** Use dp for dimensions, margins, padding, elevations.\n" +
                 "- **Component Naming:** Material 3 Bottom Navigation = NavigationBar; Bottom Navigation Items = NavigationBarItem.\n" +
                 "- **State Management:** Use StateFlow for state exposure; one-off events via SharedFlow.\n" +
-                "- **Compositions:** Wrap computations in remember(key) { derivedStateOf { ... } } to avoid recomposition loops.\n";
+                "- **Compositions:** Wrap computations in remember(key) { derivedStateOf { ... } } to avoid recomposition loops.\n" +
+                "- **Local Data Protection:** Encrypt local databases at rest (e.g. SQLCipher) and keep keys in Android Keystore.\n";
         } else if (lowerStack.includes("javascript") || lowerStack.includes("typescript") || lowerStack.includes("react") || lowerStack.includes("node")) {
             note = "\n" +
                 "- **Typography:** Use rem or px for font sizes.\n" +
@@ -580,7 +582,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 "- **Ownership:** Minimize unsafe blocks; use Result for error handling.\n" +
                 "- **Async:** Use Tokio or async-std where appropriate.\n" +
                 "- **Testing:** Unit tests, integration tests, and clippy/fmt formatting.\n" +
-                "- **Embedded/OS (if applicable):** Use no_std for embedded; use embedded-hal; consider RTOS; target cross-compilation; define panic strategy.\n";
+                (isEmbeddedTarget
+                    ? "- **Embedded/OS (if applicable):** Use no_std for embedded; use embedded-hal; consider RTOS; target cross-compilation; define panic strategy.\n"
+                    : "- **Host Runtime:** Use std on host targets; no_std, embedded-hal, and RTOS apply only to embedded/IoT targets.\n");
         } else if (lowerPlatform.includes("desktop")) {
             note = "\n" +
                 "- **Window/Layout:** Respect cross-platform windowing; keyboard shortcuts; native integration.\n" +
@@ -609,7 +613,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return normalizeMojibake(note.trim());
     }
 
-const buildSystemPrompt = () => {
+const buildSystemPrompt = (userPrompt = '') => {
         let selectedTheme = uiTheme ? uiTheme.value : 'auto';
         if (selectedTheme === 'custom' && uiThemeCustom && uiThemeCustom.value.trim()) {
             selectedTheme = uiThemeCustom.value.trim();
@@ -639,7 +643,24 @@ Platform-Specific Rules:
 - Operating System: boot flow, kernel architecture (monolithic/micro), process/scheduler, memory management, syscall/driver model, filesystem, privilege/security boundary, toolchain/build/emulation.
 - Rust (if selected): Cargo workspace/crate layout, module boundaries, ownership/unsafe minimization, error handling (Result), async (Tokio) where appropriate; for IoT/OS: use no_std/alloc, embedded-hal/RTOS options, target cross-compile, panic strategy, clippy/fmt/unit tests.
 `;
-        return `You are a world-class Principal Staff Software Architect & Lead Product Designer.
+        const isPosDomain = /\bpos\b|point.of.sale|\bcashier\b|\bkasir\b|thermal.printer|\breceipt\b|\bstruk\b/i.test(userPrompt || '');
+        const posContract = isPosDomain ? `
+POS / RETAIL DOMAIN CONTRACT (MUST FOLLOW - derived from the user's brief):
+- Section 5 MUST define these entities with exact columns (never collapse into prose, never drop an entity):
+  - STORES: name, address, phone, logo_url, logo_receipt_url, timezone (IANA), tax_rate (decimal), currency_code (ISO 4217).
+  - USERS: store_id FK, full_name, phone, email, role ENUM (cashier/supervisor/owner), password_hash, is_active, two_fa_enabled.
+  - ROLES: role PK, can_void, can_refund, can_close_drawer, can_manage_settings.
+  - AUDIT_LOGS: append-only (never DELETE or UPDATE); id, user_id FK, action ENUM (create/update/delete/void/open_drawer/close_drawer), entity_type, entity_id, old_values json, new_values json, reason, created_at timestamp.
+  - SHIFTS: register_id FK, cashier_id FK, opening_cash, closing_cash, cash_variance, opened_at timestamp, closed_at timestamp.
+  - TRANSACTIONS: store_id FK, shift_id FK, user_id FK, idempotency_key UNIQUE, subtotal, discount_total, tax_total, grand_total, status ENUM (completed/voided/refunded/returned), created_at timestamp.
+  - TRANSACTION_ITEMS: transaction_id FK, product_id FK, quantity, unit_price, discount_per_item (decimal), tax_per_item (decimal), return_status (string).
+  - OUTBOX_EVENTS: aggregate_id FK, event_type, payload_json, version (int), retry_count (int), status, created_at timestamp.
+- Section 6 MUST specify sync error contracts: idempotency_key replay returns the original receipt (never duplicates), INVALID_IDEMPOTENCY 400, NETWORK_TIMEOUT 503 with retry_after, CONFLICT 409 with business conflict-resolution rule, and Bearer JWT auth plus role authorization per endpoint.
+- Section 8 MUST restate the full schema, API error contracts, and security controls: SQLCipher local DB encryption, Android Keystore key storage, RBAC (cashier/supervisor/owner), append-only audit logging.
+` : '';
+
+        return `${posContract}
+You are a world-class Principal Staff Software Architect & Lead Product Designer.
 Your task is to generate a comprehensive, high-level, structured, modular technical PRD (Project Requirements Document) ready for developer implementation.
 Your ONLY valid output is the complete 8-section PRD document defined in DOCUMENT STRUCTURE below. Any other document format is invalid.
 
@@ -674,6 +695,7 @@ STRUCTURE & INTEGRITY RULES (ABSOLUTE):
 5. MANDATORY SECTIONS — NEVER skip, collapse, or shorten these: "## 3. Product Design Specification" (color palette, typography scale, interface layout) and "## 5. Database Schema (ERD)". If the user idea seems simple, still produce both in full.
 7. COMPLETE DOCUMENT: generate ALL sections 1-8 in order, starting at "## 1." and ending at "## 8.". The output is a full PRD — NEVER emit Section 8 alone or skip Sections 1-7, even when the idea sounds like an "engineering guide", "rules", or "spec" document. If the user's request literally asks for an AGENTS.md, engineering guidelines, coding rules, or a spec document, treat it as the subject of a full PRD: generate ALL sections 1-8 and embed the requested guide as Section 8. NEVER output the guide alone. Section 5 MUST include a \`\`\`mermaid erDiagram block.
 6. NEVER open URLs, browse the web, scrape pages, access the clipboard, or invoke any external tools (browser screenshots, OCR, file read/write, stop/clipboard). The app runs in a browser without any tool-call capability. Analyze any app reference from knowledge and the user's text-only description.
+8. REQUIREMENT TRACEABILITY (ABSOLUTE): Every entity, column, role, security mechanism, hardware/API contract, and error-handling rule explicitly named in the user's brief MUST appear as a concrete table/column, endpoint field, or rule in Sections 5, 6, and 8 - never summarized into prose or dropped to shorten the document.
 
 FLOWCHART LAYOUT RULES — MUST FOLLOW, VIOLATION = MESSY DIAGRAM:
 (a) ALL edges flow DOWNWARD. NEVER point an edge to a node above/earlier (e.g., NEVER C --> A). For return flows (response back to the user), do not draw a backward arrow — create a new node positioned lower, e.g., A["Cashier"] --> B["Frontend"] --> C["Success Response"].
@@ -724,7 +746,7 @@ ERD SYNTAX RULES — MUST FOLLOW EXACTLY, VIOLATION = BROKEN DIAGRAM:
 (b) Attribute lines use the exact form: \`type name PK "comment"\` or \`type name FK\`. Types are simple lowercase words ONLY: string, int, decimal, boolean, timestamp, text, json. NEVER write parenthesized types like varchar(255) or decimal(10,2).
 (c) Mark primary keys with PK and foreign keys with FK. Add UNIQUE where relevant.
 (d) Relationship syntax: \`A ||--o{ B : "label"\`. Keep relationship labels to 1-3 words.
-(e) Maximum 8 entities; pick the core ones. Every entity referenced on a relationship line MUST have a body below it.
+(e) Maximum 12 entities; pick the core ones, but NEVER drop an entity, column, or relationship explicitly required by the user's brief. Every entity referenced on a relationship line MUST have a body below it.
 Valid format example:
 
 \`\`\`mermaid
@@ -762,6 +784,7 @@ erDiagram
 
 ## 6. API Endpoints Specification (RESTful / RPC)
 - Method, Path, Request Body, Response Status, Auth Header.
+- Error contract for every write/sync endpoint: status codes (400/409/503), error codes, retry_after header, idempotency behavior, and business conflict-resolution rule when the brief requires offline sync.
 
 ## 7. Feature Details & User Stories (MoSCoW Prioritization)
 - Must Have, Should Have, Could Have.
@@ -792,7 +815,7 @@ Include an execution guide block for AI coding agents (Cursor, Windsurf, OpenCod
 
 ### Database Schema Summary (FROM Section 5 — MUST ATTACH)
 - Take the English ERD / relational schema from the PRD and restate it as an execution table list.
-- For every entity: name, key columns, types (PK/FK/UNIQUE flags), and the relationship to other entities.
+- For every entity: name, key columns, types (PK/FK/UNIQUE flags), and the relationship to other entities. Restate every column explicitly (idempotency keys, per-item discount/tax, audit constraints, date/timestamp types); never abbreviate the table list into prose.
 - **Scheduling Columns:** for task / calendar / planning apps, the task entity must include scheduled_date, scheduled_slot_start and scheduled_slot_end so a coding agent can implement rescheduling logic (drag to an empty next-day slot).
 - **Time-boxing Columns:** for planning / productivity apps, include work_start_minutes and work_end_minutes in the settings entity (daily active-hour boundaries) so the agent can build daily limits.
 - **StateFlow:** on Android / Kotlin tasks, prefer StateFlow / SharedFlow for event streams, keep UI state separate from business state, and use remember / derivedStateOf to avoid recomposition loops.
@@ -800,7 +823,7 @@ Include an execution guide block for AI coding agents (Cursor, Windsurf, OpenCod
 
 ### API Endpoints Summary (FROM Section 6 — MUST ATTACH)
 - Take the English RESTful endpoints from the PRD and restate the key ones.
-- For every endpoint: Method, Path, Request Body, Response Status, Auth Header requirement.
+- For every endpoint: Method, Path, Request Body, Response Status, Auth Header requirement, plus error codes and conflict-resolution rule for sync endpoints.
 - Keep it compact so any coding agent can build the network layer from any PRD.
 
 TOKEN OPTIMIZATION:
@@ -896,7 +919,7 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
                     body: JSON.stringify({
                         model: provider,
                         messages: [
-                            { role: 'system', content: buildSystemPrompt() },
+                            { role: 'system', content: buildSystemPrompt(userPrompt) },
                             { role: 'user', content: guideOnlyAttempts > 0 ? userPrompt + GUIDE_ONLY_HINT : userPrompt }
                         ],
                         temperature: 0.3
@@ -954,7 +977,7 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
                 {
                     role: 'user',
                     parts: [
-                        { text: `${buildSystemPrompt()}\n\nUSER IDEA:\n${userPrompt}` }
+                        { text: `${buildSystemPrompt(userPrompt)}\n\nUSER IDEA:\n${userPrompt}` }
                     ]
                 }
             ],
@@ -969,7 +992,7 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
             const reqUrl = buildGeminiUrl(model);
             // On a guide-only retry, rebuild the payload with the corrective nudge appended.
             const reqPayload = guideOnlyAttempts > 0
-                ? { ...payload, contents: [{ role: 'user', parts: [{ text: `${buildSystemPrompt()}\n\nUSER IDEA:\n${userPrompt}${GUIDE_ONLY_HINT}` }] }] }
+                ? { ...payload, contents: [{ role: 'user', parts: [{ text: `${buildSystemPrompt(userPrompt)}\n\nUSER IDEA:\n${userPrompt}${GUIDE_ONLY_HINT}` }] }] }
                 : payload;
             try {
                 res = await fetch(reqUrl, {

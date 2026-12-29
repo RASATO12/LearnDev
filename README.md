@@ -119,11 +119,14 @@ Pick `Dark (Emerald)` or `Light` from the top dropdown. `uiTheme` and the dark/l
 
 ## 8. Development / Cache Busting
 
-- `app.js` has a **cache buster** in `index.html`: `<script src="./app.js?v=71"></script>`. Every change to `app.js` must bump this number (v47 → v48 → v49 ...).
+- `app.js` has a **cache buster** in `index.html`: `<script src="./app.js?v=72"></script>`. Every change to `app.js` must bump this number (v47 → v48 → v49 ...).
 - A model response that stops before the last sections (Section 7/8) or ends on an unfinished table row is detected as **truncated** — the call is retried twice with exponential backoff before failing.
 - Content-quality retries use a **single attempt budget** (`withRetryOnTruncation` takes `attempt`): guide-only content routes to the corrective nudge, truncation to plain retries, model error stubs stay on the plain path, and mixed failure modes (guide <-> truncated alternate) end at exactly 3 total calls — the internal progress marker is never thrown at the user.
 - When the direct Gemini endpoint is persistently overloaded (503/529) the request **falls back once to `gemini-2.5-flash`** with an amber notice in the progress bar; the raw Google overload message is translated to an actionable Indonesian error.
 - **Platform-aware units:** Android/Kotlin/Compose uses `sp`/`dp`; web uses `rem`/`px` — forced on both the PRD design section (Section 3) and the AGENTS.md guide (Section 8).
+- **Requirement traceability (v72):** the generator prompt receives the user's brief and requires every named entity, column, role, security mechanism, and API error rule to appear concretely in Sections 5, 6, and 8; the ERD entity cap was raised from 8 to 12 so briefs with many entities are not silently truncated.
+- **Conditional POS / Retail domain contract (v72):** when the brief mentions POS, cashier, receipt, thermal printer, or struk, Sections 5/6/8 must include STORES branding/tax columns, USERS/ROLES, append-only AUDIT_LOGS, `idempotency_key`, per-item discount/tax/return status, sync error contracts (`INVALID_IDEMPOTENCY` / `NETWORK_TIMEOUT` / `CONFLICT` + `retry_after`), and SQLCipher + Android Keystore. Non-POS briefs do not receive this block.
+- **Android + Rust hybrid notes (v72):** `getSection8Instructions` prioritizes the Android/mobile platform over the Rust stack, so `no_std` / `embedded-hal` / RTOS notes only appear for IoT/embedded targets; Android notes include local DB encryption (SQLCipher) and Android Keystore.
 - `style.css` is a hand-compiled Tailwind v3.4.19 subset — new utilities must be appended manually.
 - Nodes served by `node .bcode/serve.js` on port 8899.
 - Mermaid `htmlLabels: false` + `sanitizeSvgForCanvas` are the only text-rendering paths to keep PNG/JPG export working.
@@ -153,10 +156,11 @@ Rule text is a distillation, never a copy of the skill files; each kit block car
 
 Located in `.bcode/`:
 
-- `test_live_v62.cjs` — checks HTML/JS/CSS/prompt structure against the live file layout (123/123).
+- `test_live_v62.cjs` — checks HTML/JS/CSS/prompt structure against the live file layout (166/166).
 - `test_sanitize_prd.cjs` — sanitizePRD error-stub stripping units (8/8).
 - `test_truncated_prd.cjs` — truncated-PRD detection + exponential retry (8/8).
-- `test_e2e_section8.js` — runtime E2E test for getSection8Instructions (case-insensitivity, mojibake, platform matching) (28/28).
+- `test_e2e_section8.js` — runtime E2E test for getSection8Instructions (case-insensitivity, mojibake, platform matching, Android+Rust vs IoT+Rust) (32/32).
+- `test_pos_contract.cjs` — executes the real `buildSystemPrompt` / `getSection8Instructions` from `app.js` in a VM: verifies the POS contract completeness, non-POS isolation, and Android/Rust note routing.
 - `test_extract_full_prd_sections.cjs` — end-to-end download/AP context test (17/17).
 - `test_prompt_sections.cjs` — section structure test (14/14).
 - `test_subgraph_clean.cjs` — Mermaid subgraph normalization.
