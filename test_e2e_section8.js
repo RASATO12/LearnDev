@@ -149,7 +149,7 @@ check("REACT JS (uppercase/space) → js rules", reactMix, "- **Typography:** Us
 // detected as truncated so the app regenerates the full PRD instead of showing a fragment.
 function isTruncatedPRD(content) {
     if (!content) return false;
-    const headings = (content || '').match(/(?:\n|^)##\s+(\d+)\./gm) || [];
+    const headings = (content || '').match(/(?:\n|^)[ \t]*##[ \t]+(\d+)\b/gm) || [];
     const nums = headings.map(h => parseInt(h.match(/(\d+)/)[1], 10));
     const lastNum = nums.length > 0 ? nums[nums.length - 1] : -1;
     if (!nums.includes(1)) return true;

@@ -849,7 +849,7 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
         // (e.g. the RustGet PRD stopped at Section 6). Detect it so the app can retry.
         const isTruncatedPRD = (content) => {
             if (!content) return false;
-            const headings = (content || '').match(/(?:\n|^)##\s+(\d+)\./gm) || [];
+            const headings = (content || '').match(/(?:\n|^)[ \t]*##[ \t]+(\d+)\b/gm) || [];
             const nums = headings.map(h => parseInt(h.match(/(\d+)/)[1], 10));
             const lastNum = nums.length > 0 ? nums[nums.length - 1] : -1;
             // Shortcut: missing "## 1." means the model skipped Sections 1-7 (e.g. emitted a
@@ -862,19 +862,21 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
         const MAX_ATTEMPTS = 3; // truncated content is retried twice more
         let truncatedAttempts = 0;
         let guideOnlyAttempts = 0;
+        let lastGuideFirstLine = '';
         const withRetryOnTruncation = (content, attempt) => {
             // Content with no "## 1." is an AGENTS.md-style guide, not a truncated PRD: a bare
             // retry just re-sends the identical request, so spend the budget on the corrective
             // nudge instead (fetchWithRetry prepends GUIDE_ONLY_HINT while this counter is > 0).
             const looksLikeGuide = !!(content || '').trim()
                 && !/^ERROR|I cannot|I can't|unable to/i.test(content)
-                && !/(?:\n|^)##\s+1\./.test(content);
+                && !/(?:\n|^)[ \t]*##[ \t]+1\b/.test(content);
             // Single budget gate: offer a retry only while attempts remain. The per-type
             // counters below just build the progress message and drive the guide-nudge state.
             if (attempt >= MAX_ATTEMPTS) return { retry: false, content: content || '' };
             if (looksLikeGuide) {
                 guideOnlyAttempts += 1;
                 const firstLine = (content || '').trim().split('\n')[0].slice(0, 120);
+                lastGuideFirstLine = normalizeMojibake(firstLine);
                 const safeLine = firstLine.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
                 console.warn(`[LearnDev] guide-only attempt ${attempt + 1}/${MAX_ATTEMPTS}: "${firstLine}"`);
                 if (generationProgress) {
@@ -897,6 +899,13 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
         // 9Router, instruction block on Gemini), not appended after a long brief where it is easy
         // to overlook.
         const GUIDE_ONLY_HINT = 'CRITICAL CORRECTION: Your previous response was an AGENTS.md-style engineering guide, not a PRD, and was REJECTED. Before writing anything else, output ONLY the full 8-section PRD: first line "# [App Name] - Project Requirements Document (PRD)", then "## 1. Executive Summary & Problem Statement" through "## 8.". Even if the user brief is a numbered checklist or says "Panduan"/"Guide", that is input only - never mirror it as a guide document.\n\n';
+        // Last-resort retry: drop the long system prompt entirely so a model stuck in
+        // "engineering rules" mode has only the section skeleton and the user's brief.
+        const GUIDE_SKELETON_HINT = 'OUTPUT ONLY A FULL 8-SECTION PRD. First line: "# [App Name] - Project Requirements Document (PRD)". Then write real content under each numbered H2 heading in order:\n'
+            + '## 1. Executive Summary & Problem Statement\n## 2. Technical Architecture & Tech Stack\n## 3. Product Design Specification\n'
+            + '## 4. System Workflow & Mermaid Diagrams\n## 5. Database Schema (ERD)\n## 6. API Endpoints Specification\n'
+            + '## 7. Feature Details & User Stories\n## 8. AGENTS.md File Guide / Cursor Rules\n'
+            + 'No commentary before the title. Never output a standalone AGENTS.md, checklist, or rules document.\n\nUSER BRIEF:\n';
 
         // Strip a model error stub (e.g. "ERROR: Cannot read clipboard ...") that sometimes
         // precedes the actual PRD document. Returns the document from the first heading;
@@ -911,8 +920,8 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
             // shortcut: a complete PRD always starts the numbered sections at "## 1.". Content
             // with no Section 1 (e.g. a standalone AGENTS.md-style guide after retries ran out)
             // is not a PRD; reject it instead of displaying a wrong-format document as success.
-            if (!/(?:\n|^)##\s+1\./.test(content)) {
-                throw new Error('Model menghasilkan dokumen panduan engineering (gaya AGENTS.md), bukan PRD lengkap Section 1-8, setelah percobaan otomatis habis. Tekan Generate PRD lagi, atau ubah prompt agar meminta PRD untuk aplikasi.');
+            if (!/(?:\n|^)[ \t]*##[ \t]+1\b/.test(content)) {
+                throw new Error(`Model menghasilkan dokumen panduan engineering (gaya AGENTS.md), bukan PRD lengkap Section 1-8, setelah percobaan otomatis habis. Baris pertama model: "${lastGuideFirstLine || content.split('\n')[0].slice(0, 100)}". Tekan Generate PRD lagi, atau ubah prompt agar meminta PRD untuk aplikasi.`);
             }
             return content;
         };
@@ -924,13 +933,17 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
             if (customKey) headers['Authorization'] = `Bearer ${customKey}`;
 
             const fetchWithRetry = async (attempt = 1) => {
+                const useSkeleton = guideOnlyAttempts >= MAX_ATTEMPTS - 1;
+                if (useSkeleton && generationProgress) {
+                    generationProgress.innerHTML = '<span class="text-xs text-amber-400">Percobaan terakhir: menyusun ulang permintaan ringkas...</span>';
+                }
                 const res = await fetch(endpoint, {
                     method: 'POST',
                     headers,
                     body: JSON.stringify({
                         model: provider,
                         messages: [
-                            { role: 'system', content: guideOnlyAttempts > 0 ? GUIDE_ONLY_HINT + buildSystemPrompt(userPrompt) : buildSystemPrompt(userPrompt) },
+                            { role: 'system', content: useSkeleton ? GUIDE_SKELETON_HINT : (guideOnlyAttempts > 0 ? GUIDE_ONLY_HINT + buildSystemPrompt(userPrompt) : buildSystemPrompt(userPrompt)) },
                             { role: 'user', content: userPrompt }
                         ],
                         temperature: 0.3
@@ -1001,10 +1014,17 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
         const fetchWithRetry = async (attempt = 1, model = primaryModel) => {
             let res;
             const reqUrl = buildGeminiUrl(model);
-            // On a guide-only retry, put the corrective nudge at the FRONT of the instruction text.
-            const reqPayload = guideOnlyAttempts > 0
-                ? { ...payload, contents: [{ role: 'user', parts: [{ text: `${GUIDE_ONLY_HINT}${buildSystemPrompt(userPrompt)}\n\nUSER IDEA:\n${userPrompt}` }] }] }
-                : payload;
+            // On the last guide-only retry, drop the long rules prompt for a short skeleton;
+            // earlier retries put the corrective nudge at the FRONT of the instruction text.
+            const useSkeleton = guideOnlyAttempts >= MAX_ATTEMPTS - 1;
+            if (useSkeleton && generationProgress) {
+                generationProgress.innerHTML = '<span class="text-xs text-amber-400">Percobaan terakhir: menyusun ulang permintaan ringkas...</span>';
+            }
+            const reqPayload = useSkeleton
+                ? { ...payload, contents: [{ role: 'user', parts: [{ text: `${GUIDE_SKELETON_HINT}${userPrompt}` }] }], generationConfig: { temperature: 0.2, maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS } }
+                : guideOnlyAttempts > 0
+                    ? { ...payload, contents: [{ role: 'user', parts: [{ text: `${GUIDE_ONLY_HINT}${buildSystemPrompt(userPrompt)}\n\nUSER IDEA:\n${userPrompt}` }] }] }
+                    : payload;
             try {
                 res = await fetch(reqUrl, {
                     method: 'POST',
