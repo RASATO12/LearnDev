@@ -151,9 +151,7 @@ function isTruncatedPRD(content) {
     if (!content) return false;
     const headings = (content || '').match(/(?:\n|^)[ \t]*##[ \t]+(\d+)\b/gm) || [];
     const nums = headings.map(h => parseInt(h.match(/(\d+)/)[1], 10));
-    const lastNum = nums.length > 0 ? nums[nums.length - 1] : -1;
-    if (!nums.includes(1)) return true;
-    if (lastNum < 7) return true;
+    if (![1, 2, 3, 4, 5, 6, 7, 8].every(n => nums.includes(n))) return true;
     const lastLine = (content || '').split('\n').pop().trim();
     return lastLine.endsWith('|');
 }
@@ -189,7 +187,9 @@ function sanitizePRD(text) {
     if (!content || /^ERROR|I cannot|I can't|unable to/i.test(content)) {
         throw new Error('The model did not return a valid PRD. Please try again.');
     }
-    if (!/(?:\n|^)##\s+1\./.test(content)) {
+    const nums = (content.match(/(?:\n|^)[ \t]*##[ \t]+(\d+)\b/gm) || []).map(h => parseInt(h.match(/(\d+)/)[1], 10));
+    if (![1, 2, 3, 4, 5, 6, 7, 8].every(n => nums.includes(n))
+        || /^#\s*AGENTS\.md\b|Architecture & Coding Agent Guide|Development Rules for AI Agents/i.test(content.split('\n')[0])) {
         throw new Error('Model menghasilkan dokumen panduan engineering (gaya AGENTS.md), bukan PRD lengkap Section 1-8, setelah percobaan otomatis habis. Tekan Generate PRD lagi, atau ubah prompt agar meminta PRD untuk aplikasi.');
     }
     return content;
@@ -224,6 +224,14 @@ check("guard message has no em dash (R-02)", guardMsg.includes('—') ? 'no' : '
 // Test 24: full PRD still passes the guard and keeps its content
 const cleanPRD = '# MyApp PRD\n\n' + fullPRD;
 check("full PRD → accepted by guard", sanitizePRD(cleanPRD), '## 1. Section 1');
+
+// Test 25 (v75): numbered AGENTS.md rules guide (## 1..## 6) must also be rejected
+const numberedGuide = '# AGENTS.md - Development Rules for AI Agents & Engineers\n\n'
+    + [1, 2, 3, 4, 5, 6].map(n => `## ${n}. Rule ${n}\n- rule`).join('\n\n') + '\n';
+check("numbered AGENTS.md guide (## 1..## 6) → truncated", isTruncatedPRD(numberedGuide) ? 'yes' : 'no', 'yes');
+let numberedMsg = '';
+try { sanitizePRD(numberedGuide); } catch (e) { numberedMsg = e.message; }
+check("numbered AGENTS.md guide → rejected with friendly message", numberedMsg, 'bukan PRD lengkap');
 
 
 // Summary

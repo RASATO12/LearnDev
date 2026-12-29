@@ -847,15 +847,18 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
         // A model response that never reaches the last numbered sections (7, 8) or ends on
         // an unfinished table row is incomplete — the generation was cut off mid-response
         // (e.g. the RustGet PRD stopped at Section 6). Detect it so the app can retry.
+        const getPrdSectionNumbers = (content) =>
+            ((content || '').match(/(?:\n|^)[ \t]*##[ \t]+(\d+)\b/gm) || [])
+                .map(h => parseInt(h.match(/(\d+)/)[1], 10));
+        const isCompletePrdStructure = (content) => {
+            const nums = getPrdSectionNumbers(content);
+            return [1, 2, 3, 4, 5, 6, 7, 8].every(n => nums.includes(n));
+        };
         const isTruncatedPRD = (content) => {
             if (!content) return false;
-            const headings = (content || '').match(/(?:\n|^)[ \t]*##[ \t]+(\d+)\b/gm) || [];
-            const nums = headings.map(h => parseInt(h.match(/(\d+)/)[1], 10));
-            const lastNum = nums.length > 0 ? nums[nums.length - 1] : -1;
-            // Shortcut: missing "## 1." means the model skipped Sections 1-7 (e.g. emitted a
-            // standalone Section 8 guide); regenerate the full PRD instead of keeping it.
-            if (!nums.includes(1)) return true;
-            if (lastNum < 7) return true;
+            // A complete PRD must carry every numbered section 1-8. A guide that numbers its
+            // own rules (## 1..## 6) is incomplete too, and must never pass as a valid PRD.
+            if (!isCompletePrdStructure(content)) return true;
             const lastLine = (content || '').split('\n').pop().trim();
             return lastLine.endsWith('|');
         };
@@ -864,21 +867,23 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
         let guideOnlyAttempts = 0;
         let lastGuideFirstLine = '';
         const withRetryOnTruncation = (content, attempt) => {
-            // Content with no "## 1." is an AGENTS.md-style guide, not a truncated PRD: a bare
-            // retry just re-sends the identical request, so spend the budget on the corrective
-            // nudge instead (fetchWithRetry prepends GUIDE_ONLY_HINT while this counter is > 0).
+            // An AGENTS.md-style guide may number its own rules (## 1..## 6), so detect it by
+            // its H1 as well as by a missing "## 1."; a bare retry re-sends the identical
+            // request, so spend the budget on the corrective nudge instead.
+            const firstLine = (content || '').trim().split('\n')[0];
             const looksLikeGuide = !!(content || '').trim()
                 && !/^ERROR|I cannot|I can't|unable to/i.test(content)
-                && !/(?:\n|^)[ \t]*##[ \t]+1\b/.test(content);
+                && (!/(?:\n|^)[ \t]*##[ \t]+1\b/.test(content)
+                    || /^#\s*AGENTS\.md\b|Architecture & Coding Agent Guide|Development Rules for AI Agents/i.test(firstLine));
             // Single budget gate: offer a retry only while attempts remain. The per-type
             // counters below just build the progress message and drive the guide-nudge state.
             if (attempt >= MAX_ATTEMPTS) return { retry: false, content: content || '' };
             if (looksLikeGuide) {
                 guideOnlyAttempts += 1;
-                const firstLine = (content || '').trim().split('\n')[0].slice(0, 120);
-                lastGuideFirstLine = normalizeMojibake(firstLine);
-                const safeLine = firstLine.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-                console.warn(`[LearnDev] guide-only attempt ${attempt + 1}/${MAX_ATTEMPTS}: "${firstLine}"`);
+                const shortLine = firstLine.slice(0, 120);
+                lastGuideFirstLine = normalizeMojibake(shortLine);
+                const safeLine = shortLine.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+                console.warn(`[LearnDev] guide-only attempt ${attempt + 1}/${MAX_ATTEMPTS}: "${shortLine}"`);
                 if (generationProgress) {
                     generationProgress.innerHTML = `<span class="text-xs text-amber-400">Panduan terdeteksi, mengoreksi (percobaan ${guideOnlyAttempts}/${MAX_ATTEMPTS}) - "${safeLine}"</span>`;
                 }
@@ -917,10 +922,11 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
             if (!content || /^ERROR|I cannot|I can't|unable to/i.test(content)) {
                 throw new Error('The model did not return a valid PRD. Please try again.');
             }
-            // shortcut: a complete PRD always starts the numbered sections at "## 1.". Content
-            // with no Section 1 (e.g. a standalone AGENTS.md-style guide after retries ran out)
-            // is not a PRD; reject it instead of displaying a wrong-format document as success.
-            if (!/(?:\n|^)[ \t]*##[ \t]+1\b/.test(content)) {
+            // A complete PRD carries every numbered section 1-8. An AGENTS.md-style guide
+            // that numbers its own rules (e.g. ## 1..## 6) is not a PRD; reject it instead
+            // of displaying a wrong-format document as success.
+            if (!isCompletePrdStructure(content)
+                || /^#\s*AGENTS\.md\b|Architecture & Coding Agent Guide|Development Rules for AI Agents/i.test(content.split('\n')[0])) {
                 throw new Error(`Model menghasilkan dokumen panduan engineering (gaya AGENTS.md), bukan PRD lengkap Section 1-8, setelah percobaan otomatis habis. Baris pertama model: "${lastGuideFirstLine || content.split('\n')[0].slice(0, 100)}". Tekan Generate PRD lagi, atau ubah prompt agar meminta PRD untuk aplikasi.`);
             }
             return content;
