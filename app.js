@@ -830,6 +830,10 @@ TOKEN OPTIMIZATION:
 ${isCompress ? '- Use concise, informative sentence formulations; skip any filler.' : ''}
 ${isConcise ? '- Use concise, representative code notation.' : ''}
 ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) and a lean modular architecture.' : ''}
+
+FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
+- Your ONLY valid output starts with "# [App Name] - Project Requirements Document (PRD)" and contains "## 1." through "## 8." in order.
+- The user's brief may itself be a numbered checklist, specification, engineering guide, or deliverables list (including words like "Panduan" / "Guide"). That is INPUT, never the required output format: do not mirror its numbering or answer with an AGENTS.md-style guide or rules document. Emit the complete 8-section PRD.
 `;
     };
 
@@ -861,7 +865,7 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
         const withRetryOnTruncation = (content, attempt) => {
             // Content with no "## 1." is an AGENTS.md-style guide, not a truncated PRD: a bare
             // retry just re-sends the identical request, so spend the budget on the corrective
-            // nudge instead (fetchWithRetry appends GUIDE_ONLY_HINT while this counter is > 0).
+            // nudge instead (fetchWithRetry prepends GUIDE_ONLY_HINT while this counter is > 0).
             const looksLikeGuide = !!(content || '').trim()
                 && !/^ERROR|I cannot|I can't|unable to/i.test(content)
                 && !/(?:\n|^)##\s+1\./.test(content);
@@ -870,6 +874,12 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
             if (attempt >= MAX_ATTEMPTS) return { retry: false, content: content || '' };
             if (looksLikeGuide) {
                 guideOnlyAttempts += 1;
+                const firstLine = (content || '').trim().split('\n')[0].slice(0, 120);
+                const safeLine = firstLine.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+                console.warn(`[LearnDev] guide-only attempt ${attempt + 1}/${MAX_ATTEMPTS}: "${firstLine}"`);
+                if (generationProgress) {
+                    generationProgress.innerHTML = `<span class="text-xs text-amber-400">Panduan terdeteksi, mengoreksi (percobaan ${guideOnlyAttempts}/${MAX_ATTEMPTS}) - "${safeLine}"</span>`;
+                }
                 const delay = Math.min(1500 * guideOnlyAttempts, 5000);
                 const e = new Error(`Panduan terdeteksi, mengoreksi (percobaan ${guideOnlyAttempts}/${MAX_ATTEMPTS})`);
                 return { retry: true, content: e, delay };
@@ -883,9 +893,10 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
             return { retry: false, content: content || '' };
         };
 
-        // Guide-only correction: when the model emits an AGENTS.md-style guide instead of the
-        // PRD, the auto-retry re-sends the request with this nudge appended to the user turn.
-        const GUIDE_ONLY_HINT = '\n\nCRITICAL CORRECTION: Your previous response was an engineering guide (AGENTS.md style), not a PRD - REJECTED. Emit the full 8-section PRD now: first line "# [App Name] - Project Requirements Document (PRD)", then "## 1. Executive Summary & Problem Statement" through "## 8.". Never output an AGENTS.md guide as the main document.';
+        // Guide-only correction: prepended to the FRONT of the next request (system prompt on
+        // 9Router, instruction block on Gemini), not appended after a long brief where it is easy
+        // to overlook.
+        const GUIDE_ONLY_HINT = 'CRITICAL CORRECTION: Your previous response was an AGENTS.md-style engineering guide, not a PRD, and was REJECTED. Before writing anything else, output ONLY the full 8-section PRD: first line "# [App Name] - Project Requirements Document (PRD)", then "## 1. Executive Summary & Problem Statement" through "## 8.". Even if the user brief is a numbered checklist or says "Panduan"/"Guide", that is input only - never mirror it as a guide document.\n\n';
 
         // Strip a model error stub (e.g. "ERROR: Cannot read clipboard ...") that sometimes
         // precedes the actual PRD document. Returns the document from the first heading;
@@ -919,8 +930,8 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
                     body: JSON.stringify({
                         model: provider,
                         messages: [
-                            { role: 'system', content: buildSystemPrompt(userPrompt) },
-                            { role: 'user', content: guideOnlyAttempts > 0 ? userPrompt + GUIDE_ONLY_HINT : userPrompt }
+                            { role: 'system', content: guideOnlyAttempts > 0 ? GUIDE_ONLY_HINT + buildSystemPrompt(userPrompt) : buildSystemPrompt(userPrompt) },
+                            { role: 'user', content: userPrompt }
                         ],
                         temperature: 0.3
                     })
@@ -990,9 +1001,9 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
         const fetchWithRetry = async (attempt = 1, model = primaryModel) => {
             let res;
             const reqUrl = buildGeminiUrl(model);
-            // On a guide-only retry, rebuild the payload with the corrective nudge appended.
+            // On a guide-only retry, put the corrective nudge at the FRONT of the instruction text.
             const reqPayload = guideOnlyAttempts > 0
-                ? { ...payload, contents: [{ role: 'user', parts: [{ text: `${buildSystemPrompt(userPrompt)}\n\nUSER IDEA:\n${userPrompt}${GUIDE_ONLY_HINT}` }] }] }
+                ? { ...payload, contents: [{ role: 'user', parts: [{ text: `${GUIDE_ONLY_HINT}${buildSystemPrompt(userPrompt)}\n\nUSER IDEA:\n${userPrompt}` }] }] }
                 : payload;
             try {
                 res = await fetch(reqUrl, {
