@@ -152,8 +152,11 @@ function isTruncatedPRD(content) {
     const headings = (content || '').match(/(?:\n|^)[ \t]*##[ \t]+(\d+)\b/gm) || [];
     const nums = headings.map(h => parseInt(h.match(/(\d+)/)[1], 10));
     if (![1, 2, 3, 4, 5, 6, 7, 8].every(n => nums.includes(n))) return true;
-    const lastLine = (content || '').split('\n').pop().trim();
-    return lastLine.endsWith('|');
+    const lines = content.split('\n');
+    const lastLine = (lines.slice().reverse().find(l => l.trim()) || '').trim();
+    if (lastLine.endsWith('|')) return true;
+    if (/^#{1,6}[ \t]/.test(lastLine)) return true;
+    return ((content.match(/^[ \t]*```/gm) || []).length % 2) === 1;
 }
 
 const fullPRD = [1,2,3,4,5,6,7,8].map(n => `## ${n}. Section ${n}\nbody`).join('\n\n');
@@ -232,6 +235,14 @@ check("numbered AGENTS.md guide (## 1..## 6) → truncated", isTruncatedPRD(numb
 let numberedMsg = '';
 try { sanitizePRD(numberedGuide); } catch (e) { numberedMsg = e.message; }
 check("numbered AGENTS.md guide → rejected with friendly message", numberedMsg, 'bukan PRD lengkap');
+
+// Test 26 (v76): PRD cut off right after a heading or an unclosed fence is truncated
+const tailBody = [1,2,3,4,5,6,7].map(n => `## ${n}. Section ${n}\nbody`).join('\n\n');
+const headingTail = '# MyApp PRD\n\n' + tailBody + '\n\n## 8. AGENTS.md File Guide\n### Code\n';
+const fenceTail = '# MyApp PRD\n\n' + tailBody + '\n\n## 8. AGENTS.md File Guide\n### Code\n```kotlin\nfun main() {\n';
+check("empty heading tail (### Code) → truncated", isTruncatedPRD(headingTail) ? 'yes' : 'no', 'yes');
+check("unclosed code fence → truncated", isTruncatedPRD(fenceTail) ? 'yes' : 'no', 'yes');
+check("complete PRD with balanced fence → not truncated", isTruncatedPRD(cleanPRD) ? 'no' : 'yes', 'yes');
 
 
 // Summary

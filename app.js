@@ -859,8 +859,13 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
             // A complete PRD must carry every numbered section 1-8. A guide that numbers its
             // own rules (## 1..## 6) is incomplete too, and must never pass as a valid PRD.
             if (!isCompletePrdStructure(content)) return true;
-            const lastLine = (content || '').split('\n').pop().trim();
-            return lastLine.endsWith('|');
+            const lines = content.split('\n');
+            const lastLine = (lines.slice().reverse().find(l => l.trim()) || '').trim();
+            if (lastLine.endsWith('|')) return true;
+            // A response cut off right after a heading (e.g. "### Code" with no body) or after
+            // an unclosed code fence is incomplete even when sections 1-8 all appear.
+            if (/^#{1,6}[ \t]/.test(lastLine)) return true;
+            return ((content.match(/^[ \t]*```/gm) || []).length % 2) === 1;
         };
         const MAX_ATTEMPTS = 3; // truncated content is retried twice more
         let truncatedAttempts = 0;
