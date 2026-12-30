@@ -651,9 +651,10 @@ POS / RETAIL DOMAIN CONTRACT (MUST FOLLOW - derived from the user's brief):
   - USERS: store_id FK, full_name, phone, email, role ENUM (cashier/supervisor/owner), password_hash, is_active, two_fa_enabled.
   - ROLES: role PK, can_void, can_refund, can_close_drawer, can_manage_settings.
   - AUDIT_LOGS: append-only (never DELETE or UPDATE); id, user_id FK, action ENUM (create/update/delete/void/open_drawer/close_drawer), entity_type, entity_id, old_values json, new_values json, reason, created_at timestamp.
+  - PRODUCTS: store_id FK, name, barcode, price (decimal), stock_qty (int), is_active, created_at timestamp.
   - SHIFTS: register_id FK, cashier_id FK, opening_cash, closing_cash, cash_variance, opened_at timestamp, closed_at timestamp.
   - TRANSACTIONS: store_id FK, shift_id FK, user_id FK, idempotency_key UNIQUE, subtotal, discount_total, tax_total, grand_total, status ENUM (completed/voided/refunded/returned), created_at timestamp.
-  - TRANSACTION_ITEMS: transaction_id FK, product_id FK, quantity, unit_price, discount_per_item (decimal), tax_per_item (decimal), return_status (string).
+  - TRANSACTION_ITEMS: transaction_id FK, product_id FK, quantity (int), unit_price, discount_per_item (decimal), tax_per_item (decimal), return_status (string).
   - OUTBOX_EVENTS: aggregate_id FK, event_type, payload_json, version (int), retry_count (int), status, created_at timestamp.
 - Section 6 MUST specify sync error contracts: idempotency_key replay returns the original receipt (never duplicates), INVALID_IDEMPOTENCY 400, NETWORK_TIMEOUT 503 with retry_after, CONFLICT 409 with business conflict-resolution rule, and Bearer JWT auth plus role authorization per endpoint.
 - Section 8 MUST restate the full schema, API error contracts, and security controls: SQLCipher local DB encryption, Android Keystore key storage, RBAC (cashier/supervisor/owner), append-only audit logging.
@@ -862,26 +863,39 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
             const text = content || '';
             const idx = text.search(/(?:^|\n)[ \t]*##[ \t]+8\b/);
             const sec8 = idx >= 0 ? text.slice(idx) : '';
-            if (!/^#{3,4}[ \t].*Design System Summary/im.test(sec8)
-                || !/^#{3,4}[ \t].*Database Schema Summary/im.test(sec8)) return false;
+            const designIdx = sec8.search(/^#{3,4}[ \t].*Design System Summary/im);
+            const schemaIdx = sec8.search(/^#{3,4}[ \t].*Database Schema Summary/im);
+            if (designIdx < 0 || schemaIdx < 0) return false;
+            const sectionOf = (at) => {
+                const lineEnd = sec8.indexOf('\n', at);
+                const rest = lineEnd < 0 ? '' : sec8.slice(lineEnd + 1);
+                const next = rest.search(/^#{2,4}[ \t]/m);
+                return sec8.slice(at, next >= 0 ? lineEnd + 1 + next : undefined);
+            };
+            const designSec = sectionOf(designIdx);
+            const schemaSec = sectionOf(schemaIdx);
+            if (!/#[0-9a-f]{6}\b/i.test(designSec)) return false;
+            if (/\bandroid\b|\bkotlin\b|\bcompose\b/i.test(text)
+                && (!/\bsp\b/i.test(designSec) || !/\bdp\b/i.test(designSec))) return false;
+            const componentHits = ['button', 'input', 'card', 'modal', 'page shell']
+                .filter(k => new RegExp('\\b' + k, 'i').test(designSec)).length;
+            if (componentHits < 2) return false;
             const s5start = text.search(/(?:^|\n)[ \t]*##[ \t]+5\b/);
             const s5end = text.search(/(?:^|\n)[ \t]*##[ \t]+6\b/);
             const sec5 = s5start >= 0 ? text.slice(s5start, s5end > s5start ? s5end : undefined) : '';
-            const erdMatch = sec5.match(/```[^\n]*\nerDiagram[\s\S]*?```/i);
-            if (!erdMatch) return true;
+            const erdIdx = sec5.search(/^[ \t]*erDiagram\b/im);
+            if (erdIdx < 0) return true;
+            const rest = sec5.slice(erdIdx);
+            const fenceEnd = rest.search(/\n[ \t]*```/);
+            const erd = fenceEnd >= 0 ? rest.slice(0, fenceEnd) : rest.split(/\n[ \t]*## /)[0];
             const entities = new Set();
-            for (const l of erdMatch[0].split('\n')) {
+            for (const l of erd.split('\n')) {
                 const body = l.match(/^[ \t]*([A-Za-z_]\w*)[ \t]*\{[ \t]*$/);
                 if (body) entities.add(body[1].toUpperCase());
                 const rel = l.match(/^[ \t]*([A-Za-z_]\w*)[ \t]+(\S*[|{}]\S*)[ \t]+([A-Za-z_]\w*)/);
                 if (rel) { entities.add(rel[1].toUpperCase()); entities.add(rel[3].toUpperCase()); }
             }
             if (!entities.size) return true;
-            const schemaIdx = sec8.search(/^#{3,4}[ \t].*Database Schema Summary/im);
-            const nextIdx = sec8.slice(schemaIdx + 1).search(/^#{3,4}[ \t]/m);
-            const schemaSec = nextIdx >= 0
-                ? sec8.slice(schemaIdx, schemaIdx + 1 + nextIdx)
-                : sec8.slice(schemaIdx);
             return [...entities].every(e => new RegExp('\\b' + e + '\\b', 'i').test(schemaSec));
         };
         const isTruncatedPRD = (content) => {
