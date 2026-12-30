@@ -834,6 +834,8 @@ ${isMinimalist ? '- Prioritize the YAGNI principle (You Aren\'t Gonna Need It) a
 FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
 - Your ONLY valid output starts with "# [App Name] - Project Requirements Document (PRD)" and contains "## 1." through "## 8." in order.
 - The user's brief may itself be a numbered checklist, specification, engineering guide, or deliverables list (including words like "Panduan" / "Guide"). That is INPUT, never the required output format: do not mirror its numbering or answer with an AGENTS.md-style guide or rules document. Emit the complete 8-section PRD.
+- Section 8 MUST include the H3 blocks "### Design System Summary", "### Database Schema Summary", "### Code Quality Rules - Anti-Slop", and "### Execution Notes for Agents"; never replace them with a short numbered rules list.
+- When the brief specifies money, roles, offline sync, or tests, Section 8 must restate: no floating-point types for money (fixed-precision decimal), the role/permission matrix, sync endpoint error codes, and the required test suites.
 `;
     };
 
@@ -853,6 +855,12 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
         const isCompletePrdStructure = (content) => {
             const nums = getPrdSectionNumbers(content);
             return [1, 2, 3, 4, 5, 6, 7, 8].every(n => nums.includes(n));
+        };
+        const isSection8BlocksComplete = (content) => {
+            const idx = (content || '').search(/(?:^|\n)[ \t]*##[ \t]+8\b/);
+            const sec8 = idx >= 0 ? content.slice(idx) : '';
+            return /^#{3,4}[ \t].*Design System Summary/im.test(sec8)
+                && /^#{3,4}[ \t].*Database Schema Summary/im.test(sec8);
         };
         const isTruncatedPRD = (content) => {
             if (!content) return false;
@@ -896,7 +904,7 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
                 const e = new Error(`Panduan terdeteksi, mengoreksi (percobaan ${guideOnlyAttempts}/${MAX_ATTEMPTS})`);
                 return { retry: true, content: e, delay };
             }
-            if (isTruncatedPRD(content)) {
+            if (isTruncatedPRD(content) || !isSection8BlocksComplete(content)) {
                 truncatedAttempts += 1;
                 const delay = Math.min(3000 * truncatedAttempts * 2, 30000);
                 const e = new Error(`Terpotong ... (percobaan ${truncatedAttempts}/${MAX_ATTEMPTS})`);
