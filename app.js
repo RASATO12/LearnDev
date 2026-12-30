@@ -652,6 +652,7 @@ POS / RETAIL DOMAIN CONTRACT (MUST FOLLOW - derived from the user's brief):
   - ROLES: role PK, can_void, can_refund, can_close_drawer, can_manage_settings.
   - AUDIT_LOGS: append-only (never DELETE or UPDATE); id, user_id FK, action ENUM (create/update/delete/void/open_drawer/close_drawer), entity_type, entity_id, old_values json, new_values json, reason, created_at timestamp.
   - PRODUCTS: store_id FK, name, barcode, price (decimal), stock_qty (int), is_active, created_at timestamp.
+  - REGISTERS: store_id FK, name, is_active, created_at timestamp.
   - SHIFTS: register_id FK, cashier_id FK, opening_cash, closing_cash, cash_variance, opened_at timestamp, closed_at timestamp.
   - TRANSACTIONS: store_id FK, shift_id FK, user_id FK, idempotency_key UNIQUE, subtotal, discount_total, tax_total, grand_total, status ENUM (completed/voided/refunded/returned), created_at timestamp.
   - TRANSACTION_ITEMS: transaction_id FK, product_id FK, quantity (int), unit_price, discount_per_item (decimal), tax_per_item (decimal), return_status (string).
@@ -823,7 +824,7 @@ Include an execution guide block for AI coding agents (Cursor, Windsurf, OpenCod
 
 ### API Endpoints Summary (FROM Section 6 — MUST ATTACH)
 - Take the English RESTful endpoints from the PRD and restate the key ones.
-- For every endpoint: Method, Path, Request Body, Response Status, Auth Header requirement, plus error codes and conflict-resolution rule for sync endpoints.
+- For every endpoint: Method, Path, Request Body, Response Status, Auth Header requirement plus role authorization, and error codes / conflict-resolution rule for sync endpoints.
 - Keep it compact so any coding agent can build the network layer from any PRD.
 
 ### Brief-Specific Execution Rules (MUST INCLUDE when the brief specifies money, roles, sync, or tests)
@@ -886,11 +887,15 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
                 .filter(k => new RegExp('\\b' + k, 'i').test(designSec)).length;
             if (componentHits < 2) return false;
             const posBrief = /\bpos\b|point.of.sale|\bcashier\b|\bkasir\b|thermal.printer|\breceipt\b|\bstruk\b/i.test(userPrompt);
+            const apiIdx = sec8.search(/^#{3,4}[ \t].*API Endpoints Summary/im);
+            const apiSec = apiIdx >= 0 ? sectionOf(apiIdx) : '';
             const briefRulesOk = !posBrief || (
                 /\bcashier\b/i.test(sec8) && /\bsupervisor\b/i.test(sec8) && /\bowner\b/i.test(sec8)
                 && /append-only|never\s+(DELETE|UPDATE)/i.test(sec8)
                 && /floating[- ]point|f32|f64|fixed-precision|rust_decimal/i.test(sec8)
                 && /test\s+suite|unit test|integration test/i.test(sec8)
+                && (!/register_id/i.test(schemaSec) || /\bREGISTERS\b/i.test(schemaSec))
+                && apiIdx >= 0 && /\brole\b|cashier|supervisor|owner/i.test(apiSec)
             );
             const s5start = text.search(/(?:^|\n)[ \t]*##[ \t]+5\b/);
             const s5end = text.search(/(?:^|\n)[ \t]*##[ \t]+6\b/);

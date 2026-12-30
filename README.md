@@ -119,7 +119,7 @@ Pick `Dark (Emerald)` or `Light` from the top dropdown. `uiTheme` and the dark/l
 
 ## 8. Development / Cache Busting
 
-- `app.js` has a **cache buster** in `index.html`: `<script src="./app.js?v=81"></script>`. Every change to `app.js` must bump this number (v47 → v48 → v49 ...).
+- `app.js` has a **cache buster** in `index.html`: `<script src="./app.js?v=82"></script>`. Every change to `app.js` must bump this number (v47 → v48 → v49 ...).
 - A model response that stops before the last sections (Section 7/8) or ends on an unfinished table row is detected as **truncated** — the call is retried twice with exponential backoff before failing.
 - Content-quality retries use a **single attempt budget** (`withRetryOnTruncation` takes `attempt`): guide-only content routes to the corrective nudge, truncation to plain retries, model error stubs stay on the plain path, and mixed failure modes (guide <-> truncated alternate) end at exactly 3 total calls — the internal progress marker is never thrown at the user.
 - When the direct Gemini endpoint is persistently overloaded (503/529) the request **falls back once to `gemini-2.5-flash`** with an amber notice in the progress bar; the raw Google overload message is translated to an actionable Indonesian error.
@@ -135,7 +135,8 @@ Pick `Dark (Emerald)` or `Light` from the top dropdown. `uiTheme` and the dark/l
 - **Section 8 block enforcement (v78):** `isSection8BlocksComplete` requires the H3 blocks `### Design System Summary` and `### Database Schema Summary` after `## 8`; missing blocks route through the retry pipeline instead of silently yielding a thin AGENTS.md export. `FINAL OUTPUT CHECK` additionally demands `### Code Quality Rules - Anti-Slop`, `### Execution Notes for Agents`, and restatement of money/role/sync-error/test rules from the brief.
 - **Section 8 entity coverage (v79):** `isSection8BlocksComplete` also parses the `erDiagram` in Section 5 and requires every entity name to appear in Section 8's `### Database Schema Summary` (e.g. a missing `PRODUCTS` now triggers a retry). The Section 8 template moves the misplaced StateFlow note into Code Quality, requires the full type scale / core components / page shell and all six anti-slop rules, and demands explicit per-entity columns plus brief-specific role/error/test restatement. The AGENTS.md exporter now appends standard platform notes even when the model wrote its own `Execution Notes for Agents` block lacking them.
 - **POS `PRODUCTS` + Design System content check (v80):** the POS / RETAIL DOMAIN CONTRACT now explicitly defines `PRODUCTS` (store_id FK, name, barcode, price decimal, stock_qty int, is_active, created_at) and types `TRANSACTION_ITEMS.quantity` as int, closing the contradiction that caused the model to omit the product table despite `product_id` FK. `isSection8BlocksComplete` now requires the Design System block to contain a hex color, `sp`/`dp` on Android, and at least two of button/input/card/modal/page shell; ERD extraction tolerates missing or indented code fences.
-- **Brief-specific rules + no duplicate notes (v81):** `### Brief-Specific Execution Rules` is now its own Section 8 template block (no-float money, role/permission matrix, append-only audit constraints, test suites). `isSection8BlocksComplete(content, userPrompt)` enforces those rules for POS briefs (skipped for non-POS briefs). The AGENTS.md exporter inserts standard platform notes inside an existing `### Execution Notes for Agents` block instead of adding a duplicate heading."
+- **Brief-specific rules + no duplicate notes (v81):** `### Brief-Specific Execution Rules` is now its own Section 8 template block (no-float money, role/permission matrix, append-only audit constraints, test suites). `isSection8BlocksComplete(content, userPrompt)` enforces those rules for POS briefs (skipped for non-POS briefs). The AGENTS.md exporter inserts standard platform notes inside an existing `### Execution Notes for Agents` block instead of adding a duplicate heading.
+- **REGISTERS + API role auth (v82):** the POS contract now defines `REGISTERS` (store_id FK, name, is_active, created_at) so `SHIFTS.register_id` never dangles. For POS briefs, `isSection8BlocksComplete` also rejects a schema mentioning `register_id` without `REGISTERS`, and requires the `### API Endpoints Summary` block to state role authorization per endpoint."
 - `style.css` is a hand-compiled Tailwind v3.4.19 subset — new utilities must be appended manually.
 - Nodes served by `node .bcode/serve.js` on port 8899.
 - Mermaid `htmlLabels: false` + `sanitizeSvgForCanvas` are the only text-rendering paths to keep PNG/JPG export working.
@@ -165,7 +166,7 @@ Rule text is a distillation, never a copy of the skill files; each kit block car
 
 Located in `.bcode/`:
 
-- `test_live_v62.cjs` — checks HTML/JS/CSS/prompt structure against the live file layout (201/201).
+- `test_live_v62.cjs` — checks HTML/JS/CSS/prompt structure against the live file layout (204/204).
 - `test_sanitize_prd.cjs` — sanitizePRD error-stub stripping units (8/8).
 - `test_truncated_prd.cjs` — truncated-PRD detection + exponential retry (8/8).
 - `test_e2e_section8.js` — runtime E2E test for getSection8Instructions (case-insensitivity, mojibake, platform matching, Android+Rust vs IoT+Rust) (32/32).
@@ -178,7 +179,8 @@ Located in `.bcode/`:
 - `test_section8_blocks.cjs` — executes the real `isSection8BlocksComplete` against the thin Section 8 shape from the user's `Downloads/AGENTS.md` (must retry) and against a Section 8 with all required H3 blocks (must pass).
 - `test_section8_entities.cjs` — executes the real `isSection8BlocksComplete` against an ERD with 5 entities (including `PRODUCTS` and `TRANSACTION_ITEMS`), verifying that omitting any entity from the Database Schema Summary is rejected and that a Section 5 without `erDiagram` skips the entity check.
 - `test_pos_products.cjs` — checks the POS contract for `PRODUCTS` / `quantity (int)` and executes `isSection8BlocksComplete` against the thin Design System shape from the downloaded `AGENTS.md` (rejected), a complete Section 8 (passes), missing `PRODUCTS` (rejected), missing hex color (rejected), and an unfenced `erDiagram` (still enforced).
-- `test_brief_rules.cjs` — executes `isSection8BlocksComplete(content, userPrompt)` against the v80 Section 8 shape (rejected for POS brief, passes non-POS brief, passes with Brief-Specific rules, rejected when role/append-only/test rules are missing) and runs the real exporter merge block to verify no duplicate `Execution Notes` heading."
+- `test_brief_rules.cjs` — executes `isSection8BlocksComplete(content, userPrompt)` against the v80 Section 8 shape (rejected for POS brief, passes non-POS brief, passes with Brief-Specific rules, rejected when role/append-only/test rules are missing) and runs the real exporter merge block to verify no duplicate `Execution Notes` heading.
+- `test_registers.cjs` — executes `isSection8BlocksComplete` against the v81 Section 8 shape (missing `REGISTERS` / API role authorization rejected for POS briefs, complete passes, non-POS unaffected) and checks the POS contract for `REGISTERS`."
 - `test_extract_full_prd_sections.cjs` — end-to-end download/AP context test (17/17).
 - `test_prompt_sections.cjs` — section structure test (14/14).
 - `test_subgraph_clean.cjs` — Mermaid subgraph normalization.
