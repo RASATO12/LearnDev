@@ -1299,12 +1299,13 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
                             const m = l.match(/^\s*([A-Za-z_]\w*)\s+(\S*[|{}]\S*)\s+([A-Za-z_]\w*)/);
                             if (m) {
                                 const lbl = (l.match(/"([^"]*)"/) || [])[1] || 'rel';
-                                relsOnly.push(`${m[1]} ${m[2]} ${m[3]} : ${lbl}`);
+                                relsOnly.push(`${m[1]} ${m[2]} ${m[3]} : "${lbl}"`);
                             }
                         }
                         attempts = [
                             codeToRender,
-                            codeToRender.replace(/([A-Za-z_]\w*)\s*\{[^}]*\}/gs, '$1 {}'),
+                            // Line-anchored: only empty entity bodies, never the "o{" in "||--o{".
+                            codeToRender.replace(/^[ \t]*(\w+)[ \t]*\{[\s\S]*?^[ \t]*\}/gm, '$1 {}'),
                             relsOnly.join('\n'),
                         ];
                     } else {
@@ -1315,15 +1316,20 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
                         ];
                     }
 
-                    for (const attempt of attempts) {
+                    let lastError = null;
+                    for (let a = 0; a < attempts.length; a++) {
+                        const id = `${mermaidId}-a${a}`;
                         try {
-                            const { svg } = await mermaid.render(mermaidId, attempt);
+                            const leftover = document.getElementById('d' + id) || document.getElementById(id);
+                            if (leftover) leftover.remove();
+                            const { svg } = await mermaid.render(id, attempts[a]);
                             return svg;
                         } catch (e) {
-                            // try next attempt
+                            lastError = e;
+                            console.warn(`[LearnDev] mermaid attempt ${a + 1}/${attempts.length} failed:`, e?.message || e);
                         }
                     }
-                    return null;
+                    throw lastError || new Error('All render attempts failed');
                 };
 
                 try {
@@ -1356,10 +1362,13 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
                     }
                 } catch (diagErr) {
                     console.error('Mermaid Render Error [' + mermaidId + ']:', diagErr, '\nCode:\n' + code);
-                    const errEl = document.getElementById('d' + mermaidId) || document.getElementById(mermaidId);
-                    if (errEl) errEl.remove();
+                    for (let a = 0; a < 3; a++) {
+                        const leftover = document.getElementById('d' + mermaidId + '-a' + a) || document.getElementById(mermaidId + '-a' + a);
+                        if (leftover) leftover.remove();
+                    }
 
-                    const errMsg = diagErr?.message || String(diagErr);
+                    const errMsg = (diagErr?.message || String(diagErr))
+                        .replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
                     container.className = 'mermaid-wrapper my-6 p-4 bg-slate-950 border border-slate-800 rounded-xl overflow-x-auto';
                     container.innerHTML = `
                         <div class="text-xs text-emerald-400 font-mono mb-2 flex items-center gap-1.5">

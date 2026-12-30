@@ -1,4 +1,4 @@
-const CACHE_NAME = 'learndev-v6';
+const CACHE_NAME = 'learndev-v7';
 const ASSETS = [
     './index.html',
     './app.js',
@@ -10,7 +10,7 @@ const ASSETS = [
     'https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css',
     'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css',
     'https://cdn.jsdelivr.net/npm/marked/marked.min.js',
-    'https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js',
+    'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js',
     'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'
 ];
 
