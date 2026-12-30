@@ -820,12 +820,17 @@ Include an execution guide block for AI coding agents (Cursor, Windsurf, OpenCod
 - **Scheduling Columns:** for task / calendar / planning apps, the task entity must include scheduled_date, scheduled_slot_start and scheduled_slot_end so a coding agent can implement rescheduling logic (drag to an empty next-day slot).
 - **Time-boxing Columns:** for planning / productivity apps, include work_start_minutes and work_end_minutes in the settings entity (daily active-hour boundaries) so the agent can build daily limits.
 - Keep it compact so any coding agent (Cursor, Claude, Windsurf) can recreate the database model from any PRD.
-- **Brief-specific execution rules (when present in the brief):** restate the role/permission matrix, the no-floating-point money rule, the sync error contract, and the required test suites under the relevant H3 block above.
 
 ### API Endpoints Summary (FROM Section 6 — MUST ATTACH)
 - Take the English RESTful endpoints from the PRD and restate the key ones.
 - For every endpoint: Method, Path, Request Body, Response Status, Auth Header requirement, plus error codes and conflict-resolution rule for sync endpoints.
 - Keep it compact so any coding agent can build the network layer from any PRD.
+
+### Brief-Specific Execution Rules (MUST INCLUDE when the brief specifies money, roles, sync, or tests)
+- **No Floating-Point Money:** fixed-precision decimal or scaled integers only; never f32/f64 for currency.
+- **Role/Permission Matrix:** every role with its allowed and forbidden actions.
+- **Audit & Data Integrity Constraints:** append-only audit logs (never DELETE/UPDATE), idempotency uniqueness.
+- **Required Test Suites:** the unit, FFI/integration, and hardware/device test suites named in the brief.
 
 TOKEN OPTIMIZATION:
 ${isCompress ? '- Use concise, informative sentence formulations; skip any filler.' : ''}
@@ -838,7 +843,7 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
 - Section 8 MUST include the H3 blocks "### Design System Summary", "### Database Schema Summary", "### Code Quality Rules - Anti-Slop", and "### Execution Notes for Agents"; never replace them with a short numbered rules list.
 - "### Design System Summary" must give exact hex codes, the full type scale with font family / weight / line-height / usage, core components (buttons, inputs, cards, navigation, modals) and the page shell. "### Code Quality Rules - Anti-Slop" must include all six rules, including No Dead Code and Kotlin/Compose state guidance.
 - "### Database Schema Summary" must list EVERY entity in Section 5's ERD by exact name (never omit one) with every column and PK/FK/UNIQUE flag, never reduce it to a prose bullet list; keep unrelated state notes under Code Quality.
-- When the brief specifies money, roles, offline sync, or tests, Section 8 must restate: no floating-point types for money (fixed-precision decimal), the role/permission matrix, sync endpoint error codes, and the required test suites.
+- When the brief specifies money, roles, offline sync, or tests, Section 8 MUST include "### Brief-Specific Execution Rules" and restate: no floating-point types for money (fixed-precision decimal), the role/permission matrix, append-only audit constraints, sync endpoint error codes, and the required test suites.
 `;
     };
 
@@ -859,7 +864,7 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
             const nums = getPrdSectionNumbers(content);
             return [1, 2, 3, 4, 5, 6, 7, 8].every(n => nums.includes(n));
         };
-        const isSection8BlocksComplete = (content) => {
+        const isSection8BlocksComplete = (content, userPrompt = '') => {
             const text = content || '';
             const idx = text.search(/(?:^|\n)[ \t]*##[ \t]+8\b/);
             const sec8 = idx >= 0 ? text.slice(idx) : '';
@@ -880,11 +885,18 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
             const componentHits = ['button', 'input', 'card', 'modal', 'page shell']
                 .filter(k => new RegExp('\\b' + k, 'i').test(designSec)).length;
             if (componentHits < 2) return false;
+            const posBrief = /\bpos\b|point.of.sale|\bcashier\b|\bkasir\b|thermal.printer|\breceipt\b|\bstruk\b/i.test(userPrompt);
+            const briefRulesOk = !posBrief || (
+                /\bcashier\b/i.test(sec8) && /\bsupervisor\b/i.test(sec8) && /\bowner\b/i.test(sec8)
+                && /append-only|never\s+(DELETE|UPDATE)/i.test(sec8)
+                && /floating[- ]point|f32|f64|fixed-precision|rust_decimal/i.test(sec8)
+                && /test\s+suite|unit test|integration test/i.test(sec8)
+            );
             const s5start = text.search(/(?:^|\n)[ \t]*##[ \t]+5\b/);
             const s5end = text.search(/(?:^|\n)[ \t]*##[ \t]+6\b/);
             const sec5 = s5start >= 0 ? text.slice(s5start, s5end > s5start ? s5end : undefined) : '';
             const erdIdx = sec5.search(/^[ \t]*erDiagram\b/im);
-            if (erdIdx < 0) return true;
+            if (erdIdx < 0) return briefRulesOk;
             const rest = sec5.slice(erdIdx);
             const fenceEnd = rest.search(/\n[ \t]*```/);
             const erd = fenceEnd >= 0 ? rest.slice(0, fenceEnd) : rest.split(/\n[ \t]*## /)[0];
@@ -895,8 +907,8 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
                 const rel = l.match(/^[ \t]*([A-Za-z_]\w*)[ \t]+(\S*[|{}]\S*)[ \t]+([A-Za-z_]\w*)/);
                 if (rel) { entities.add(rel[1].toUpperCase()); entities.add(rel[3].toUpperCase()); }
             }
-            if (!entities.size) return true;
-            return [...entities].every(e => new RegExp('\\b' + e + '\\b', 'i').test(schemaSec));
+            if (!entities.size) return briefRulesOk;
+            return briefRulesOk && [...entities].every(e => new RegExp('\\b' + e + '\\b', 'i').test(schemaSec));
         };
         const isTruncatedPRD = (content) => {
             if (!content) return false;
@@ -940,7 +952,7 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
                 const e = new Error(`Panduan terdeteksi, mengoreksi (percobaan ${guideOnlyAttempts}/${MAX_ATTEMPTS})`);
                 return { retry: true, content: e, delay };
             }
-            if (isTruncatedPRD(content) || !isSection8BlocksComplete(content)) {
+            if (isTruncatedPRD(content) || !isSection8BlocksComplete(content, userPrompt)) {
                 truncatedAttempts += 1;
                 const delay = Math.min(3000 * truncatedAttempts * 2, 30000);
                 const e = new Error(`Terpotong ... (percobaan ${truncatedAttempts}/${MAX_ATTEMPTS})`);
@@ -2019,7 +2031,18 @@ let agentSection = normalizeMojibake(out.join("\n")
             const hasStandardNotes = standardNotes.split('\n')
                 .some(l => l.trim().length > 8 && agentSection.includes(l.trim()));
             if (agentSection && !hasStandardNotes) {
-                agentSection = agentSection + `\n\n### Execution Notes for Agents\n${getSection8Instructions()}\n`;
+                const heading = agentSection.match(/^#{3,4}[ \t].*Execution Notes for Agents[ \t]*$/im);
+                if (heading) {
+                    const bodyStart = heading.index + heading[0].length;
+                    const rest = agentSection.slice(bodyStart);
+                    const next = rest.search(/^#{2,4}[ \t]/m);
+                    const at = next >= 0 ? bodyStart + next : agentSection.length;
+                    agentSection = agentSection.slice(0, at).trimEnd()
+                        + '\n' + standardNotes
+                        + (next >= 0 ? '\n\n' + agentSection.slice(at).trimStart() : '');
+                } else {
+                    agentSection = agentSection + `\n\n### Execution Notes for Agents\n${getSection8Instructions()}\n`;
+                }
             }
 
             const blob = new Blob([agentSection], { type: 'text/markdown;charset=utf-8' });
