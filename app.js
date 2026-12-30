@@ -814,12 +814,12 @@ Include an execution guide block for AI coding agents (Cursor, Windsurf, OpenCod
 - **Kotlin / Compose (when the target platform is Android):** prefer StateFlow / SharedFlow for state and events, keep UI state separate from business state, and use remember / derivedStateOf correctly to avoid recomposition loops.
 
 ### Database Schema Summary (FROM Section 5 — MUST ATTACH)
-- Take the English ERD / relational schema from the PRD and restate it as an execution table list.
-- For every entity: name, key columns, types (PK/FK/UNIQUE flags), and the relationship to other entities. Restate every column explicitly (idempotency keys, per-item discount/tax, audit constraints, date/timestamp types); never abbreviate the table list into prose.
+- Take the English ERD / relational schema from the PRD and restate it as an execution table list — NEVER a prose bullet list.
+- List EVERY entity from Section 5's ERD by its exact name (including lookup, product, item, and child tables; never omit one) with every column and its type plus PK/FK/UNIQUE flags and relationships. Preserve idempotency keys, per-item discount/tax, audit constraints, and date/timestamp types.
 - **Scheduling Columns:** for task / calendar / planning apps, the task entity must include scheduled_date, scheduled_slot_start and scheduled_slot_end so a coding agent can implement rescheduling logic (drag to an empty next-day slot).
 - **Time-boxing Columns:** for planning / productivity apps, include work_start_minutes and work_end_minutes in the settings entity (daily active-hour boundaries) so the agent can build daily limits.
-- **StateFlow:** on Android / Kotlin tasks, prefer StateFlow / SharedFlow for event streams, keep UI state separate from business state, and use remember / derivedStateOf to avoid recomposition loops.
 - Keep it compact so any coding agent (Cursor, Claude, Windsurf) can recreate the database model from any PRD.
+- **Brief-specific execution rules (when present in the brief):** restate the role/permission matrix, the no-floating-point money rule, the sync error contract, and the required test suites under the relevant H3 block above.
 
 ### API Endpoints Summary (FROM Section 6 — MUST ATTACH)
 - Take the English RESTful endpoints from the PRD and restate the key ones.
@@ -835,6 +835,8 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
 - Your ONLY valid output starts with "# [App Name] - Project Requirements Document (PRD)" and contains "## 1." through "## 8." in order.
 - The user's brief may itself be a numbered checklist, specification, engineering guide, or deliverables list (including words like "Panduan" / "Guide"). That is INPUT, never the required output format: do not mirror its numbering or answer with an AGENTS.md-style guide or rules document. Emit the complete 8-section PRD.
 - Section 8 MUST include the H3 blocks "### Design System Summary", "### Database Schema Summary", "### Code Quality Rules - Anti-Slop", and "### Execution Notes for Agents"; never replace them with a short numbered rules list.
+- "### Design System Summary" must give exact hex codes, the full type scale with font family / weight / line-height / usage, core components (buttons, inputs, cards, navigation, modals) and the page shell. "### Code Quality Rules - Anti-Slop" must include all six rules, including No Dead Code and Kotlin/Compose state guidance.
+- "### Database Schema Summary" must list EVERY entity in Section 5's ERD by exact name (never omit one) with every column and PK/FK/UNIQUE flag, never reduce it to a prose bullet list; keep unrelated state notes under Code Quality.
 - When the brief specifies money, roles, offline sync, or tests, Section 8 must restate: no floating-point types for money (fixed-precision decimal), the role/permission matrix, sync endpoint error codes, and the required test suites.
 `;
     };
@@ -857,10 +859,30 @@ FINAL OUTPUT CHECK (APPLIES RIGHT BEFORE YOU WRITE):
             return [1, 2, 3, 4, 5, 6, 7, 8].every(n => nums.includes(n));
         };
         const isSection8BlocksComplete = (content) => {
-            const idx = (content || '').search(/(?:^|\n)[ \t]*##[ \t]+8\b/);
-            const sec8 = idx >= 0 ? content.slice(idx) : '';
-            return /^#{3,4}[ \t].*Design System Summary/im.test(sec8)
-                && /^#{3,4}[ \t].*Database Schema Summary/im.test(sec8);
+            const text = content || '';
+            const idx = text.search(/(?:^|\n)[ \t]*##[ \t]+8\b/);
+            const sec8 = idx >= 0 ? text.slice(idx) : '';
+            if (!/^#{3,4}[ \t].*Design System Summary/im.test(sec8)
+                || !/^#{3,4}[ \t].*Database Schema Summary/im.test(sec8)) return false;
+            const s5start = text.search(/(?:^|\n)[ \t]*##[ \t]+5\b/);
+            const s5end = text.search(/(?:^|\n)[ \t]*##[ \t]+6\b/);
+            const sec5 = s5start >= 0 ? text.slice(s5start, s5end > s5start ? s5end : undefined) : '';
+            const erdMatch = sec5.match(/```[^\n]*\nerDiagram[\s\S]*?```/i);
+            if (!erdMatch) return true;
+            const entities = new Set();
+            for (const l of erdMatch[0].split('\n')) {
+                const body = l.match(/^[ \t]*([A-Za-z_]\w*)[ \t]*\{[ \t]*$/);
+                if (body) entities.add(body[1].toUpperCase());
+                const rel = l.match(/^[ \t]*([A-Za-z_]\w*)[ \t]+(\S*[|{}]\S*)[ \t]+([A-Za-z_]\w*)/);
+                if (rel) { entities.add(rel[1].toUpperCase()); entities.add(rel[3].toUpperCase()); }
+            }
+            if (!entities.size) return true;
+            const schemaIdx = sec8.search(/^#{3,4}[ \t].*Database Schema Summary/im);
+            const nextIdx = sec8.slice(schemaIdx + 1).search(/^#{3,4}[ \t]/m);
+            const schemaSec = nextIdx >= 0
+                ? sec8.slice(schemaIdx, schemaIdx + 1 + nextIdx)
+                : sec8.slice(schemaIdx);
+            return [...entities].every(e => new RegExp('\\b' + e + '\\b', 'i').test(schemaSec));
         };
         const isTruncatedPRD = (content) => {
             if (!content) return false;
@@ -1978,10 +2000,12 @@ let agentSection = normalizeMojibake(out.join("\n")
                 agentSection = `# AGENTS.md - Architecture & Coding Agent Guide\n\n> Auto-extracted from: ${title}\n\n${cleaned}`;
             }
 
-            // Append platform-specific execution notes if missing (preserve AI-generated content)
-            if (agentSection && !agentSection.includes('Execution Notes for Agents')) {
-                const notes = `\n\n### Execution Notes for Agents\n${getSection8Instructions()}\n`;
-                agentSection = agentSection + notes;
+            // Append platform-specific execution notes when AI's own block lacks them.
+            const standardNotes = getSection8Instructions().trim();
+            const hasStandardNotes = standardNotes.split('\n')
+                .some(l => l.trim().length > 8 && agentSection.includes(l.trim()));
+            if (agentSection && !hasStandardNotes) {
+                agentSection = agentSection + `\n\n### Execution Notes for Agents\n${getSection8Instructions()}\n`;
             }
 
             const blob = new Blob([agentSection], { type: 'text/markdown;charset=utf-8' });
